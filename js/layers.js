@@ -321,8 +321,8 @@ const railway = styledMapLayer(GEONB + 'GeoNB_SNB_NRWN/MapServer', [
      1 Large scale    (≤ 1:64,000      → zoom 14+)
      2 Medium scale   (1:1,000,000 – 1:64,001 → zoom 10–13)
      3 Small scale    (≥ 1:1,000,001   → zoom ≤ 9)
-   Everything is drawn in ONE request (it used to be four separate layers);
-   the first entry is drawn on top. */
+   Everything is drawn in ONE request (it used to be four separate layers),
+   with only the tiers for the current zoom; the first entry draws on top. */
 const NBRN = GEONB + 'GeoNB_Basemap_NBRN/MapServer';
 const MAJOR = "('Freeway','Expressway/highway','Arterial','Collector')";
 
@@ -360,46 +360,49 @@ function localRoadRenderer() {
   ]);
 }
 
-// Detail tiers, only requested from zoom 13 (minZoom of the old separate layers).
-// Sublayer 1 entries draw from z14, the sublayer 2 local roads at z13 only.
-const ROADS_DETAIL = [
-  // freeways on top, then arterials/collectors, then local roads
-  dl(1, uniqueValue('Func_Road_Class', sls(C.freeway, 6.5), [
+// One entry per road tier. Each zoom range sends only the tiers that draw
+// there, which keeps every request short enough for a single f=image GET
+// (one round trip) and spares the server tiers it would skip anyway.
+const ROAD_TIER = {
+  // Sublayer 1 (z14+), drawn top to bottom: freeways, arterials/collectors, local
+  freeways: dl(1, uniqueValue('Func_Road_Class', sls(C.freeway, 6.5), [
     ['Freeway', sls(C.freeway, 6.5)], ['Expressway/highway', sls(C.freeway, 5)]
   ]), { id: 101, def: "Func_Road_Class IN ('Freeway','Expressway/highway')" }),
-  dl(1, uniqueValue('Func_Road_Class', sls(C.arterial, 2.5), [
+  arterials: dl(1, uniqueValue('Func_Road_Class', sls(C.arterial, 2.5), [
     ['Arterial', sls(C.arterial, 3.5)], ['Collector', sls(C.arterial, 2.5)]
   ]), { id: 102, def: "Func_Road_Class IN ('Arterial','Collector')" }),
-  dl(1, localRoadRenderer(), { id: 103, def: 'Func_Road_Class NOT IN ' + MAJOR }),
-  dl(2, localRoadRenderer(), { id: 104, def: 'Func_Road_Class NOT IN ' + MAJOR })
-];
-
-// Overview tiers, requested at every zoom (the server picks the sublayer by scale).
-const ROADS_OVERVIEW = [
-  // z≤9: major roads
-  dl(3, uniqueValue('Func_Road_Class', sls(C.grey, 0.5), [
-    ['Freeway', sls(C.freeway, 3)], ['Expressway/highway', sls(C.freeway, 2.4)],
-    ['Arterial', sls(C.arterial, 1.4)], ['Collector', sls(C.arterial, 0.9)]
-  ]), { id: 105, def: 'Func_Road_Class IN ' + MAJOR }),
-  // z10–13: major roads + numbered local roads
-  dl(2, uniqueValue('Func_Road_Class', sls(C.grey, 0.6), [
+  local: dl(1, localRoadRenderer(), { id: 103, def: 'Func_Road_Class NOT IN ' + MAJOR }),
+  // Sublayer 2 (z10–13): local roads (z13 only), drawn above the major roads
+  mediumLocal: dl(2, localRoadRenderer(), { id: 104, def: 'Func_Road_Class NOT IN ' + MAJOR }),
+  mediumMajor: dl(2, uniqueValue('Func_Road_Class', sls(C.grey, 0.6), [
     ['Freeway', sls(C.freeway, 4.5)], ['Expressway/highway', sls(C.freeway, 3.5)],
     ['Arterial', sls(C.arterial, 2.2)], ['Collector', sls(C.arterial, 1.4)],
     ['NBDOT Local Numbered', sls(C.numbered, 0.8)]
   ]), { id: 106, def: "Func_Road_Class IN ('Freeway','Expressway/highway','Arterial','Collector','NBDOT Local Numbered')" }),
-  // ferry routes
-  dl(0, simple(sls([100, 140, 180, 255], 2, 'esriSLSDash')), { id: 107 })
-];
+  // Sublayer 3 (z≤9): major roads
+  overview: dl(3, uniqueValue('Func_Road_Class', sls(C.grey, 0.5), [
+    ['Freeway', sls(C.freeway, 3)], ['Expressway/highway', sls(C.freeway, 2.4)],
+    ['Arterial', sls(C.arterial, 1.4)], ['Collector', sls(C.arterial, 0.9)]
+  ]), { id: 105, def: 'Func_Road_Class IN ' + MAJOR }),
+  // Sublayer 0: ferry routes (every zoom)
+  ferry: dl(0, simple(sls([100, 140, 180, 255], 2, 'esriSLSDash')), { id: 107 })
+};
 
-/** The dynamicLayers for a zoom level (detail tiers drawn above the overview). */
-const roadLayersFor = zoom => (zoom >= 13 ? ROADS_DETAIL.concat(ROADS_OVERVIEW) : ROADS_OVERVIEW);
+/** The dynamicLayers for a zoom level (first entry draws on top). */
+function roadLayersFor(zoom) {
+  const t = ROAD_TIER;
+  if (zoom >= 14) return [t.freeways, t.arterials, t.local, t.ferry];
+  if (zoom === 13) return [t.mediumLocal, t.mediumMajor, t.ferry];
+  if (zoom >= 10) return [t.mediumMajor, t.ferry];
+  return [t.overview, t.ferry];
+}
 
 const roads = styledMapLayer(NBRN, roadLayersFor(map.getZoom()), { pane: 'roadsP', format: 'png24' }).addTo(map);
 
 // 'zoomend' fires just before the 'moveend' that makes the layer fetch a new
 // image, so updating the options here costs no extra request.
 map.on('zoomend', () => {
-  const layers = roadLayersFor(map.getZoom());
+  const layers = roadLayersFor(Math.round(map.getZoom()));
   roads.options.dynamicLayers = JSON.stringify(layers);
   roads.options.f = exportMode(layers);
 });
