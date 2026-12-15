@@ -1,6 +1,6 @@
 # nbmap
 
-An interactive map of New Brunswick, served at <https://nbmap.nbapps.ca> (GitHub Pages).
+An interactive map of New Brunswick, served at <https://map.nbapps.ca> (GitHub Pages).
 
 It is a static site with no build step: open `index.html` through any web server
 (for example `python3 -m http.server`) to run it locally.

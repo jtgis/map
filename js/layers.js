@@ -152,9 +152,17 @@ function exportMode(dynamicLayers) {
  * passed through unchanged).
  */
 function styledMapLayer(url, dynamicLayers, options) {
-  return L.esri.dynamicMapLayer(Object.assign({
+  const layer = L.esri.dynamicMapLayer(Object.assign({
     url, dynamicLayers: JSON.stringify(dynamicLayers), f: exportMode(dynamicLayers), format: 'png32'
   }, options));
+  // In f=json mode GeoNB answers with an http:// image link, which is mixed
+  // content on the https site. Load it over https instead. (_renderImage is
+  // esri-leaflet's internal hook that displays the exported image.)
+  const renderImage = layer._renderImage;
+  layer._renderImage = function (src, ...rest) {
+    return renderImage.call(this, typeof src === 'string' ? src.replace(/^http:\/\//, 'https://') : src, ...rest);
+  };
+  return layer;
 }
 
 /* ── Service URLs ────────────────────────────────────────────────────────── */
