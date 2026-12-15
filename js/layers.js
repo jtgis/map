@@ -6,19 +6,25 @@
 
    How the layers work
    -------------------
-   Most layers are ArcGIS MapServer "dynamic" layers: on every pan/zoom the
-   server renders one transparent image for the whole view. Their look is set
-   here, not on the server, through `dynamicLayers` (a renderer + optional
-   labels / filter / scale range per sublayer). The helper functions below
-   (sfs, sls, sms, ts, dl, ...) build that ArcGIS REST JSON.
+   Three kinds of layer:
+   * Hosted vector tiles (roads, hydrography, parks, boundaries, railway,
+     place names): copied monthly into data/*.pmtiles on this site and drawn
+     in the browser. Styled in js/roads.js and js/hosted.js.
+   * ArcGIS MapServer "dynamic" layers (contours, parcels, buildings): on
+     every pan/zoom the server renders one transparent image for the whole
+     view. Their look is set here, not on the server, through `dynamicLayers`
+     (a renderer + optional filter per sublayer), built with the helpers below
+     (sfs, sls, simple, dl).
+   * Image/tile services used as they are (imagery, hillshade, land cover,
+     hiking trails).
 
    Draw order is controlled with Leaflet panes (see PANES): a higher z-index
    draws on top. Within ONE dynamicLayers request, the FIRST entry draws on top.
 
    Scale ranges: each sublayer keeps the scale range set on the server; GeoNB
    IGNORES minScale/maxScale sent in dynamicLayers, so per-zoom visibility is
-   done in the browser (the layer's minZoom option, or swapping dynamicLayers
-   on zoom as the roads layer does). Label classes' minScale/maxScale DO work.
+   done in the browser (the layer's minZoom option). Label classes'
+   minScale/maxScale DO work.
    Zoom ↔ scale (Web Mercator, 96 dpi): scale ≈ 591,657,528 / 2^zoom
      z9 ≈ 1,155,581   z10 ≈ 577,791   z11 ≈ 288,895   z12 ≈ 144,448
      z13 ≈ 72,224     z14 ≈ 36,112    z15 ≈ 18,056    z16 ≈ 9,028
@@ -32,7 +38,8 @@
      JSON is too long for a GET URL: GeoNB rejects query strings over ~7.7 KB.
      f=image also avoids GeoNB's temporary "arcgisoutput" image files, which
      intermittently answer 400.
-   * Roads are vector tiles from this site, drawn in the browser (roads.js).
+   * Roads, hydrography, parks, boundaries, railway and place names are
+     vector tiles from this site, drawn in the browser (roads.js, hosted.js).
    * Land Cover is clipped with a small static outline (data/nb-outline.geojson,
      ~120 KB) instead of downloading 13.5 MB of county polygons on every visit;
      the outline loads only when Land Cover is shown.
@@ -70,7 +77,7 @@ map.getPane('imageryP').style.opacity = '0.8';
 
 /* ==========================================================================
    ArcGIS REST JSON helpers
-   Colours are [r, g, b, alpha 0-255]. Widths / sizes are in points.
+   Colours are [r, g, b, alpha 0-255]. Widths are in points.
    ========================================================================== */
 
 /** Simple fill symbol (polygons). */
@@ -83,46 +90,18 @@ function sfs(color, outline, style) {
 function sls(color, width, style) {
   return { type: 'esriSLS', style: style || 'esriSLSSolid', color, width };
 }
-/** Simple marker symbol (points). */
-function sms(color, size, style, outline) {
-  const s = { type: 'esriSMS', style: style || 'esriSMSCircle', color, size };
-  if (outline) s.outline = outline;
-  return s;
-}
-/** Text symbol for labels. Font weight/style are left out when normal to keep URLs short. */
-function ts(color, font, haloColor, haloSize) {
-  const f = { family: font.family || 'Arial', size: font.size || 10 };
-  if (font.weight) f.weight = font.weight;
-  if (font.style) f.style = font.style;
-  return { type: 'esriTS', color, haloColor, haloSize: haloSize || 0, font: f };
-}
 /** Simple renderer: one symbol for every feature. */
 function simple(symbol) {
   return { type: 'simple', symbol };
 }
-/** Unique-value renderer on one field. `infos` is a list of [value, symbol]. */
-function uniqueValue(field, defaultSymbol, infos) {
-  return {
-    type: 'uniqueValue', field1: field, defaultSymbol,
-    uniqueValueInfos: infos.map(([value, symbol]) => ({ value, symbol }))
-  };
-}
-/** A label class. `where` is an optional SQL filter, scales as described above. */
-function label(expr, placement, symbol, minScale, maxScale, where) {
-  const l = { labelExpression: expr, labelPlacement: placement, symbol, minScale, maxScale };
-  if (where) l.where = where;
-  return l;
-}
-
 /**
  * One entry of a `dynamicLayers` array.
  * @param {number} sourceId  sublayer id in the map service
- * @param {object} renderer  drawingInfo renderer (simple(), uniqueValue(), ...)
+ * @param {object} renderer  drawingInfo renderer (simple())
  * @param {object} [opts]
  * @param {number} [opts.id]         unique id inside this request; defaults to sourceId.
  *                                   Needed when the same sublayer is drawn twice.
  * @param {string} [opts.def]        definitionExpression (SQL filter)
- * @param {Array}  [opts.labels]     label classes (see label())
  */
 function dl(sourceId, renderer, opts = {}) {
   const d = {
@@ -131,7 +110,6 @@ function dl(sourceId, renderer, opts = {}) {
     drawingInfo: { renderer }
   };
   if (opts.def) d.definitionExpression = opts.def;
-  if (opts.labels) d.drawingInfo.labelingInfo = opts.labels;
   return d;
 }
 
@@ -168,22 +146,6 @@ function styledMapLayer(url, dynamicLayers, options) {
 /* ── Service URLs ────────────────────────────────────────────────────────── */
 const GEONB = 'https://geonb.snb.ca/arcgis/rest/services/';
 const ERD = 'https://gis-erd-der.gnb.ca/server/rest/services/';
-
-/* ── Colour palette ──────────────────────────────────────────────────────── */
-const C = {
-  freeway:  [230, 76, 0, 255],
-  arterial: [255, 170, 0, 255],
-  numbered: [255, 231, 115, 255],
-  white:    [255, 255, 255, 255],
-  resource: [115, 76, 0, 255],
-  grey:     [200, 200, 200, 255],
-  ramp:     [220, 200, 160, 255],
-  dim:      [220, 220, 220, 255],
-  water:    [120, 165, 205, 255],
-  park:     [76, 115, 0, 255],
-  parkEdge: [56, 90, 0, 200],
-  halo:     a => [255, 255, 255, a]
-};
 
 /* ==========================================================================
    LAYERS  (bottom → top)
@@ -232,70 +194,16 @@ landCover.on('add', () => {
 });
 landCover.addTo(map);
 
-/* ── Hydrography (NB Hydrographic Network) ──────────────────────────────── */
-const hydro = styledMapLayer(GEONB + 'GeoNB_DNR_NBHN/MapServer', [
-  dl(11, simple(sfs([110, 155, 195, 255], sls([110, 155, 195, 255], 0.4), 'esriSFSForwardDiagonal'))), // wetlands
-  dl(13, simple(sfs(C.water))),        // water bodies
-  dl(10, simple(sls(C.water, 1.2))),   // water courses
-  dl(16, simple(sfs(C.water)))         // coastal features
-], { pane: 'hydroP', opacity: 0.7 }).addTo(map);
-
-/* ── Crown land ─────────────────────────────────────────────────────────── */
-const crownLand = styledMapLayer(GEONB + 'GeoNB_DNR_Crown_Land/MapServer', [
-  dl(3, simple(sfs([140, 190, 110, 255])))
-], { pane: 'crownlandP', opacity: 0.3, minZoom: 10 }).addTo(map);
-
-/* ── Wildlife refuges ───────────────────────────────────────────────────── */
-const wildlife = styledMapLayer(ERD + 'OpenData/WildlifeRefuge/MapServer', [
-  dl(0, simple(sfs(C.park, sls(C.parkEdge, 1.2))))
-], { pane: 'wildlifeP', opacity: 0.6, minZoom: 10, format: 'png24' }).addTo(map);
-
-/* ── National parks (NRCan Canada Lands; Fundy + Kouchibouguac) ─────────────
-   Feature layer: geometry is downloaded and drawn in the browser.
-   simplifyFactor/precision keep the download proportional to the zoom. */
-const nationalParks = L.esri.featureLayer({
-  url: 'https://proxyinternet.nrcan-rncan.gc.ca/arcgis/rest/services/CLSS-SATC/CLSS_Administrative_Boundaries/MapServer/1',
-  where: "jurisdiction = 'NB'", fields: ['OBJECTID'],
-  pane: 'natparksP', minZoom: 10, simplifyFactor: 0.5, precision: 5,
-  style: () => ({ fillColor: '#385a00', color: '#284600', weight: 1.4, fillOpacity: 0.6, opacity: 0.78 })
-}).addTo(map);
-
-/* ── Provincial parks ───────────────────────────────────────────────────── */
-const parks = styledMapLayer(GEONB + 'GeoNB_DNR_ProvincialParks/MapServer', [
-  dl(0, simple(sfs(C.park, sls(C.parkEdge, 1.4))))
-], { pane: 'parksP', opacity: 0.6, minZoom: 10 }).addTo(map);
-
-/* ── City parks (Fredericton, Moncton, Saint John open-data feature layers) ─ */
-const cityParkStyle = () => ({ fillColor: '#90c75e', color: '#64a03c', weight: 0.6, fillOpacity: 0.55, opacity: 0.78 });
-const cityPark = (url, oidField) => L.esri.featureLayer({
-  url, fields: [oidField], pane: 'localparksP', minZoom: 13,
-  simplifyFactor: 0.5, precision: 6, style: cityParkStyle
-});
-const cityParks = L.layerGroup([
-  cityPark('https://services2.arcgis.com/iLWAxhpxafhOza2U/arcgis/rest/services/Park_Open_Space/FeatureServer/0', 'FID'),       // Fredericton
-  cityPark('https://services1.arcgis.com/E26PuSoie2Y7bbyI/arcgis/rest/services/Parks/FeatureServer/0', 'OBJECTID'),            // Moncton
-  cityPark('https://services.arcgis.com/DLk7hgTJeJILuEBg/ArcGIS/rest/services/Parks3/FeatureServer/0', 'OBJECTID')             // Saint John
-]).addTo(map);
-
-/* ── Counties and parishes (same service, separate toggles) ─────────────── */
-const COUNTY_SERVICE = GEONB + 'GeoNB_SNB_Counties/MapServer';
-const POLY_LABEL = 'esriServerPolygonPlacementAlwaysHorizontal';
-const counties = styledMapLayer(COUNTY_SERVICE, [
-  dl(0, simple(sfs([0, 0, 0, 0], sls([100, 65, 45, 190], 1.2))), {
-    labels: [
-      label('[ENG_NAME]', POLY_LABEL, ts([85, 55, 35, 255], { family: 'Cambria', size: 14, weight: 'Bold', style: 'Italic' }, C.halo(210), 1.2), 3000000, 200000),
-      label('[ENG_NAME]', POLY_LABEL, ts([85, 55, 35, 255], { family: 'Cambria', size: 13, weight: 'Bold', style: 'Italic' }, C.halo(200), 1), 200000, 150000)
-    ]
-  })
-], { pane: 'countiesP' }).addTo(map);
-
-const parishes = styledMapLayer(COUNTY_SERVICE, [
-  dl(1, simple(sfs([0, 0, 0, 0], sls([130, 100, 80, 120], 0.6, 'esriSLSDash'))), {
-    labels: [
-      label('[ENG_NAME]', POLY_LABEL, ts([80, 55, 40, 220], { family: 'Cambria', size: 10, weight: 'Bold', style: 'Italic' }, C.halo(180), 0.8), 150000, 0)
-    ]
-  })
-], { pane: 'countiesP', minZoom: 10 }).addTo(map);
+/* ── Layers hosted as vector tiles on this site ─────────────────────────────
+   Hydrography, crown land, parks, counties, parishes, railway and place
+   names are copied monthly from their services into data/base.pmtiles and
+   data/hydro.pmtiles and drawn in the browser — see js/hosted.js. */
+const {
+  hydro, crownLand, wildlife, nationalParks, provincialParks: parks, cityParks,
+  counties, parishes, railway, placeNames
+} = createHostedLayers(name => ({ pane: name }));
+[hydro, crownLand, wildlife, nationalParks, parks, cityParks, counties, parishes, railway, placeNames]
+  .forEach(layer => layer.addTo(map));
 
 /* ── Contours (z14+) ────────────────────────────────────────────────────────
    Sublayer 0 = 50 m contours (heavier), 1 = 10 m contours (finer).
@@ -305,15 +213,6 @@ const contours = styledMapLayer(GEONB + 'GeoNB_SNB_Contours/MapServer', [
   dl(0, simple(sls([140, 95, 45, 255], 1.2))),
   dl(1, simple(sls([165, 125, 75, 255], 0.6)))
 ], { pane: 'contoursP', opacity: 0.75, format: 'png8', minZoom: 14 }).addTo(map);
-
-/* ── Railway (National Railway Network) ─────────────────────────────────── */
-const railway = styledMapLayer(GEONB + 'GeoNB_SNB_NRWN/MapServer', [
-  dl(0, simple(sms([50, 50, 50, 255], 5, 'esriSMSCircle', sls([30, 30, 30, 255], 0.6))), {   // stations
-    labels: [label('[STNENNAME]', 'esriServerPointLabelPlacementAboveRight',
-      ts([50, 50, 50, 255], { family: 'Arial', size: 7 }, C.halo(220), 1), 24000, 0)]
-  }),
-  dl(5, simple(sls([50, 50, 50, 200], 1.2)))                                                   // track
-], { pane: 'railwayP', minZoom: 13 }).addTo(map);
 
 /* ── Roads (NB Road Network) ────────────────────────────────────────────────
    Drawn in the browser from pre-built vector tiles hosted on this site
@@ -337,33 +236,6 @@ const hikingTrails = L.tileLayer('https://tile.waymarkedtrails.org/hiking/{z}/{x
 const buildings = styledMapLayer(GEONB + 'GeoNB_SNB_Buildings/MapServer', [
   dl(0, simple(sfs([160, 110, 70, 100], sls([130, 85, 50, 160], 0.4))))
 ], { pane: 'buildingsP', minZoom: 16, format: 'png24' }).addTo(map);
-
-/* ── Place names (labels only; points are drawn invisible) ──────────────────
-   CONCISE codes: CITY, TOWN, VILG (village), MUN1 (municipality), UNP
-   (unincorporated place), PARK, HYDR (hydro feature), MTN, CAPE, ... */
-const PT_LABEL = 'esriServerPointLabelPlacementAboveRight';
-const NO_SYMBOL = simple(sms([0, 0, 0, 0], 0));
-const calibri = (size, style) => ({ family: 'Calibri', size, weight: 'Bold', style });
-const placeNames = styledMapLayer(GEONB + 'GeoNB_NRCan_PlaceNames/MapServer', [
-  dl(0, NO_SYMBOL, { labels: [   // populated places
-    label('[GEONAME]', PT_LABEL, ts([30, 30, 30, 255], calibri(11), C.halo(200), 1.2), 0, 0, "CONCISE = 'CITY'"),
-    label('[GEONAME]', PT_LABEL, ts([50, 50, 50, 255], calibri(9), C.halo(190), 1), 1000000, 0, "CONCISE IN ('TOWN','MUN1','VILG')"),
-    label('[GEONAME]', PT_LABEL, ts([80, 80, 80, 255], calibri(8), C.halo(180), 0.8), 100000, 0, "CONCISE = 'UNP'")
-  ] }),
-  dl(1, NO_SYMBOL, { labels: [   // administrative areas
-    label('[GEONAME]', PT_LABEL, ts([56, 90, 0, 255], calibri(8, 'Italic'), C.halo(190), 0.8), 250000, 0, "CONCISE = 'PARK'"),
-    label('[GEONAME]', PT_LABEL, ts([50, 50, 50, 255], calibri(8), C.halo(180), 0.8), 250000, 0, "CONCISE = 'MUN1'")
-  ] }),
-  dl(2, NO_SYMBOL, { labels: [   // constructed features
-    label('[GEONAME]', PT_LABEL, ts([30, 80, 140, 255], calibri(7, 'Italic'), C.halo(190), 0.8), 250000, 0, "CONCISE = 'HYDR'"),
-    label('[GEONAME]', PT_LABEL, ts([80, 80, 80, 255], calibri(7), C.halo(180), 0.8), 150000, 0, "CONCISE IN ('MAR','MIL','ROAD')")
-  ] }),
-  dl(3, NO_SYMBOL, { labels: [   // terrain features
-    label('[GEONAME]', PT_LABEL, ts([100, 70, 40, 255], calibri(8, 'Italic'), C.halo(190), 0.8), 250000, 0, "CONCISE IN ('MTN','CLF')"),
-    label('[GEONAME]', PT_LABEL, ts([20, 90, 170, 255], calibri(8, 'Italic'), C.halo(190), 0.8), 250000, 0, "CONCISE IN ('CAPE','BCH','SHL')"),
-    label('[GEONAME]', PT_LABEL, ts([100, 70, 40, 220], calibri(7, 'Italic'), C.halo(180), 0.8), 150000, 0, "CONCISE IN ('VALL','PLN','VEGL','CAVE')")
-  ] })
-], { pane: 'placenamesP' }).addTo(map);
 
 /* ==========================================================================
    LAYER CONTROL + LEGEND

@@ -1,0 +1,59 @@
+# Rebuild the map's hosted vector tiles (data/roads.pmtiles, base.pmtiles,
+# hydro.pmtiles) from their source services once a month, and commit any
+# that changed. GitHub Pages then republishes the site.
+# Can also be run by hand: Actions tab → "Update hosted data" → Run workflow.
+name: Update hosted data
+
+on:
+  schedule:
+    - cron: "17 7 3 * *"     # 07:17 UTC on the 3rd of each month
+  workflow_dispatch:
+
+permissions:
+  contents: write            # to commit the rebuilt files
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tippecanoe
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tippecanoe
+
+      # Each file is built on its own: if one source server is down, the
+      # others still update (a file is only replaced after a complete build),
+      # and the run is marked failed at the end so it gets noticed.
+      - name: Build tiles
+        id: build
+        run: |
+          failed=""
+          for target in roads base hydro; do
+            scripts/build-tiles.sh "$target" || failed="$failed $target"
+          done
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+
+      - name: Commit changed files
+        run: |
+          if git diff --quiet -- data/; then
+            echo "No changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/*.pmtiles
+          git commit -m "Update hosted map data ($(date -u +%Y-%m-%d))"
+          git push
+
+      - name: Report failed builds
+        if: steps.build.outputs.failed != ''
+        run: |
+          echo "::error::These builds failed and kept last month's data:${{ steps.build.outputs.failed }}"
+          exit 1

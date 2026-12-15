@@ -5,11 +5,13 @@
   This page is a static site (GitHub Pages, no build step). Code lives in:
     css/style.css     all styling
     js/roads.js       roads, drawn in the browser from data/roads.pmtiles
+    js/hosted.js      hydrography, parks, boundaries, railway, place names,
+                      drawn in the browser from data/base.pmtiles + hydro.pmtiles
     js/layers.js      map setup, every data layer, the layer control + legend
     js/tools.js       toolbar and tools (coordinates, measure, go-to, add data, draw, GPS)
     js/export.js      PNG / GeoTIFF export (html2canvas is loaded only when used)
     data/nb-outline.geojson  simplified provincial outline used to clip Land Cover
-    data/roads.pmtiles       NB road network as vector tiles (scripts/build-roads.sh)
+    data/*.pmtiles           vector tiles built monthly by scripts/build-tiles.sh
 
   All scripts use `defer`: they download in parallel while the HTML parses and
   run in the order listed, after the DOM is ready.
@@ -35,6 +37,7 @@
 
   <link rel="stylesheet" href="css/style.css" />
   <script defer src="js/roads.js"></script>
+  <script defer src="js/hosted.js"></script>
   <script defer src="js/layers.js"></script>
   <script defer src="js/tools.js"></script>
   <script defer src="js/export.js"></script>
