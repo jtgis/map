@@ -4,10 +4,12 @@
 
   This page is a static site (GitHub Pages, no build step). Code lives in:
     css/style.css     all styling
+    js/roads.js       roads, drawn in the browser from data/roads.pmtiles
     js/layers.js      map setup, every data layer, the layer control + legend
     js/tools.js       toolbar and tools (coordinates, measure, go-to, add data, draw, GPS)
     js/export.js      PNG / GeoTIFF export (html2canvas is loaded only when used)
     data/nb-outline.geojson  simplified provincial outline used to clip Land Cover
+    data/roads.pmtiles       NB road network as vector tiles (scripts/build-roads.sh)
 
   All scripts use `defer`: they download in parallel while the HTML parses and
   run in the order listed, after the DOM is ready.
@@ -29,8 +31,10 @@
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script defer src="https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js"></script>
   <script defer src="https://unpkg.com/proj4@2.9.0/dist/proj4.js"></script>
+  <script defer src="https://unpkg.com/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js"></script>
 
   <link rel="stylesheet" href="css/style.css" />
+  <script defer src="js/roads.js"></script>
   <script defer src="js/layers.js"></script>
   <script defer src="js/tools.js"></script>
   <script defer src="js/export.js"></script>

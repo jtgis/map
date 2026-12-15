@@ -32,7 +32,7 @@
      JSON is too long for a GET URL: GeoNB rejects query strings over ~7.7 KB.
      f=image also avoids GeoNB's temporary "arcgisoutput" image files, which
      intermittently answer 400.
-   * The four road tiers are a single request (they used to be four).
+   * Roads are vector tiles from this site, drawn in the browser (roads.js).
    * Land Cover is clipped with a small static outline (data/nb-outline.geojson,
      ~120 KB) instead of downloading 13.5 MB of county polygons on every visit;
      the outline loads only when Land Cover is shown.
@@ -58,7 +58,7 @@ const PANES = {
   parksP: 206, localparksP: 207,
   hydroP: 210,
   countiesP: 230, contoursP: 235, railwayP: 238,
-  casingP: 240, roadsP: 245,
+  roadsP: 245,
   parcelsP: 250, trailsP: 252, buildingsP: 255,
   placenamesP: 260
 };
@@ -316,93 +316,12 @@ const railway = styledMapLayer(GEONB + 'GeoNB_SNB_NRWN/MapServer', [
 ], { pane: 'railwayP', minZoom: 13 }).addTo(map);
 
 /* ── Roads (NB Road Network) ────────────────────────────────────────────────
-   Service sublayers and their native scale ranges:
-     0 Ferry routes   (≤ 1:3,000,000)
-     1 Large scale    (≤ 1:64,000      → zoom 14+)
-     2 Medium scale   (1:1,000,000 – 1:64,001 → zoom 10–13)
-     3 Small scale    (≥ 1:1,000,001   → zoom ≤ 9)
-   Everything is drawn in ONE request (it used to be four separate layers);
-   the first entry is drawn on top. */
-const NBRN = GEONB + 'GeoNB_Basemap_NBRN/MapServer';
-const MAJOR = "('Freeway','Expressway/highway','Arterial','Collector')";
-
-// Light "casing" under local streets so white roads stand out on pale backgrounds.
-const roadCasing = styledMapLayer(NBRN, [
-  dl(1, simple(sls([178, 178, 178, 255], 3.5)), {
-    def: "Func_Road_Class IN ('Local/street','Local/unknown','Local/strata','DOT Local Named (Gravel)'," +
-         "'NBDOT Road Public Access','Service Lane','Alleyway/lane','Weigh Station','Unknown')"
-  })
-], { pane: 'casingP', format: 'png24', minZoom: 13 }).addTo(map);
-
-/** Styling of every non-major road class (used for both sublayer 1 and 2). */
-function localRoadRenderer() {
-  const dash = 'esriSLSDash';
-  return uniqueValue('Func_Road_Class', sls(C.white, 1.5), [
-    ['NBDOT Local Numbered', sls(C.numbered, 1.8)],
-    ['NBDOT Local Named', sls(C.numbered, 1.5)],
-    ['DOT Local Named (Gravel)', sls(C.white, 1.8)],
-    ['Local/street', sls(C.white, 1.8)],
-    ['Ramp', sls(C.ramp, 1.5)],
-    ['Service Lane', sls(C.white, 1.2)],
-    ['Alleyway/lane', sls(C.white, 1)],
-    ['Weigh Station', sls(C.white, 1)],
-    ['Unknown', sls(C.white, 1)],
-    ['NBDNR Resource Road F1', sls(C.resource, 1, dash)],
-    ['NBDNR Resource Road F2', sls(C.resource, 1, dash)],
-    ['NBDNR Resource Road F3', sls(C.resource, 0.8, dash)],
-    ['NBDNR Resource Road F4', sls(C.resource, 0.7, dash)],
-    ['NBDNR Resource Road F5', sls(C.resource, 0.7, dash)],
-    ['NBDNR Resource Road F6', sls(C.resource, 0.7, dash)],
-    ['Resource/recreation', sls(C.resource, 0.7, dash)],
-    ['Non-vehicular Addressed Segment', sls(C.dim, 0.7, dash)],
-    ['NBDOT Road Under Construction', sls(C.dim, 0.8, dash)]
-    // Local/unknown, Local/strata, NBDOT Road Public Access → default (white 1.5)
-  ]);
-}
-
-// Detail tiers, only requested from zoom 13 (minZoom of the old separate layers).
-// Sublayer 1 entries draw from z14, the sublayer 2 local roads at z13 only.
-const ROADS_DETAIL = [
-  // freeways on top, then arterials/collectors, then local roads
-  dl(1, uniqueValue('Func_Road_Class', sls(C.freeway, 6.5), [
-    ['Freeway', sls(C.freeway, 6.5)], ['Expressway/highway', sls(C.freeway, 5)]
-  ]), { id: 101, def: "Func_Road_Class IN ('Freeway','Expressway/highway')" }),
-  dl(1, uniqueValue('Func_Road_Class', sls(C.arterial, 2.5), [
-    ['Arterial', sls(C.arterial, 3.5)], ['Collector', sls(C.arterial, 2.5)]
-  ]), { id: 102, def: "Func_Road_Class IN ('Arterial','Collector')" }),
-  dl(1, localRoadRenderer(), { id: 103, def: 'Func_Road_Class NOT IN ' + MAJOR }),
-  dl(2, localRoadRenderer(), { id: 104, def: 'Func_Road_Class NOT IN ' + MAJOR })
-];
-
-// Overview tiers, requested at every zoom (the server picks the sublayer by scale).
-const ROADS_OVERVIEW = [
-  // z≤9: major roads
-  dl(3, uniqueValue('Func_Road_Class', sls(C.grey, 0.5), [
-    ['Freeway', sls(C.freeway, 3)], ['Expressway/highway', sls(C.freeway, 2.4)],
-    ['Arterial', sls(C.arterial, 1.4)], ['Collector', sls(C.arterial, 0.9)]
-  ]), { id: 105, def: 'Func_Road_Class IN ' + MAJOR }),
-  // z10–13: major roads + numbered local roads
-  dl(2, uniqueValue('Func_Road_Class', sls(C.grey, 0.6), [
-    ['Freeway', sls(C.freeway, 4.5)], ['Expressway/highway', sls(C.freeway, 3.5)],
-    ['Arterial', sls(C.arterial, 2.2)], ['Collector', sls(C.arterial, 1.4)],
-    ['NBDOT Local Numbered', sls(C.numbered, 0.8)]
-  ]), { id: 106, def: "Func_Road_Class IN ('Freeway','Expressway/highway','Arterial','Collector','NBDOT Local Numbered')" }),
-  // ferry routes
-  dl(0, simple(sls([100, 140, 180, 255], 2, 'esriSLSDash')), { id: 107 })
-];
-
-/** The dynamicLayers for a zoom level (detail tiers drawn above the overview). */
-const roadLayersFor = zoom => (zoom >= 13 ? ROADS_DETAIL.concat(ROADS_OVERVIEW) : ROADS_OVERVIEW);
-
-const roads = styledMapLayer(NBRN, roadLayersFor(map.getZoom()), { pane: 'roadsP', format: 'png24' }).addTo(map);
-
-// 'zoomend' fires just before the 'moveend' that makes the layer fetch a new
-// image, so updating the options here costs no extra request.
-map.on('zoomend', () => {
-  const layers = roadLayersFor(map.getZoom());
-  roads.options.dynamicLayers = JSON.stringify(layers);
-  roads.options.f = exportMode(layers);
-});
+   Drawn in the browser from pre-built vector tiles hosted on this site
+   (data/roads.pmtiles) — see js/roads.js. "Road Casing" is drawn by the
+   same layer; its layer-control entry just switches it on and off. */
+const { roads, casing: roadCasing } = createRoadLayers({ pane: 'roadsP' });
+roads.addTo(map);
+roadCasing.addTo(map);
 
 /* ── Parcels (z15+) ─────────────────────────────────────────────────────── */
 const parcels = styledMapLayer(GEONB + 'GeoNB_SNB_Parcels/MapServer', [
