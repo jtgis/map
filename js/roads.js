@@ -19,7 +19,8 @@
    Styling reproduces the old server-rendered tiers. Widths in this file
    are in CSS pixels (the old ArcGIS widths were points: px = pt × 4/3).
 
-   Depends on: Leaflet, protomaps-leaflet (global `protomapsL`), labels.js.
+   Depends on: Leaflet, protomaps-leaflet (global `protomapsL`), labels.js
+               (label(), vectorLayer()).
    Provides:   createRoadLayers(options) → { roads, casing }
    ========================================================================== */
 
@@ -179,13 +180,17 @@ function roadLabelRules() {
  */
 function createRoadLayers(options) {
   let casingOn = true;
-  const roads = protomapsL.leafletLayer(Object.assign({
+  const source = {
     url: ROADS_PMTILES,
-    maxDataZoom: 14,           // tiles are built to tile zoom 14 (map zoom 15); deeper zooms scale them up
+    maxDataZoom: 14            // tiles are built to tile zoom 14 (map zoom 15); deeper zooms scale them up
+  };
+  // shields and street names are drawn by the shared label layer (labels.js),
+  // from the same tiles as the roads
+  const roads = vectorLayer(Object.assign({}, source, {
     attribution: '© Government of New Brunswick',
     paintRules: roadPaintRules(() => casingOn),
     labelRules: roadLabelRules()
-  }, options));
+  }, options), protomapsL.sourcesToViews(source), 'roads');
 
   const casing = L.layerGroup();
   casing.on('add', () => { casingOn = true; roads.redraw(); });

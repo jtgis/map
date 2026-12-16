@@ -38,20 +38,19 @@
  * a tile is fetched and decoded once. `views` is an internal field of
  * protomaps-leaflet 5.1.0 — re-check this if the version in index.html changes.
  */
-function sharedTiles(url, maxDataZoom) {
-  return { url, maxDataZoom, views: protomapsL.sourcesToViews({ url, maxDataZoom }) };
+function sharedTiles(name, url, maxDataZoom) {
+  return { name, url, maxDataZoom, views: protomapsL.sourcesToViews({ url, maxDataZoom }) };
 }
 
 /** One hosted map layer, drawing from shared tiles. */
 function hostedLayer(tiles, paintRules, labelRules, options) {
-  const layer = protomapsL.leafletLayer(Object.assign({
+  // labels go to the shared label layer (vectorLayer in labels.js)
+  return vectorLayer(Object.assign({
     url: tiles.url,
     maxDataZoom: tiles.maxDataZoom,   // deeper zooms scale the last tiles up
     paintRules,
     labelRules: labelRules || []
-  }, options));
-  layer.views = tiles.views;
-  return layer;
+  }, options), tiles.views, tiles.name);
 }
 
 const rgba = (r, g, b, a = 255) => `rgba(${r},${g},${b},${+(a / 255).toFixed(3)})`;
@@ -123,8 +122,8 @@ function hatchPattern(color) {
 function createHostedLayers(pane) {
   const P = protomapsL;
   // tile zooms as built by scripts/build-tiles.sh
-  const base = sharedTiles('data/base.pmtiles', 14);
-  const hydroTiles = sharedTiles('data/hydro.pmtiles', 13);
+  const base = sharedTiles('base', 'data/base.pmtiles', 14);
+  const hydroTiles = sharedTiles('hydro', 'data/hydro.pmtiles', 13);
   const attribution = '© Government of New Brunswick';
   const park = rgba(76, 115, 0), parkEdge = rgba(56, 90, 0, 200);
 
@@ -139,17 +138,16 @@ function createHostedLayers(pane) {
       { dataLayer: 'wetland', minzoom: 12,
         symbolizer: new P.LineSymbolizer({ color: rgba(110, 155, 195), width: 1 }) }
     ], [
-      // Blue italic serif, the convention for water, from zoom 13. The layer
-      // is drawn at 70% opacity, so the blue is darker than WATER_TEXT.
+      // Blue italic serif, the convention for water, from zoom 13.
       // Lakes and rivers have label points every ~2 km (scripts/fetch_layers.py)
       // and a stream's segments are joined per name; repeats of one name
       // (lake or stream) closer than 300-400 px are hidden.
       { dataLayer: 'water_label', minzoom: 13,
         symbolizer: new Deduplicated(new P.CenteredTextSymbolizer(
-          label({ font: SERIF, size: 12, weight: 600, italic: true, color: '#05264d' })), 400) },
+          label({ font: SERIF, size: 12, italic: true, color: WATER_TEXT })), 400) },
       { dataLayer: 'stream', minzoom: 13, filter: (z, f) => f.props.name,
         symbolizer: new Deduplicated(new P.LineLabelSymbolizer(Object.assign(
-          label({ font: SERIF, size: 11, weight: 600, italic: true, color: '#07305e' }),
+          label({ font: SERIF, size: 11, italic: true, color: WATER_TEXT }),
           { position: P.LineLabelPlacement.Above })), 300) }
     ], Object.assign({ opacity: 0.7, minZoom: 8, attribution }, pane('hydroP'))),
 
@@ -204,7 +202,7 @@ function createHostedLayers(pane) {
     ], Object.assign({ minZoom: 13, attribution }, pane('railwayP'))),
 
     placeNames: hostedLayer(base, [], placeLabelRules(),
-      Object.assign({ attribution: '© Natural Resources Canada' }, pane('placenamesP')))
+      { attribution: '© Natural Resources Canada' })    // labels only
   };
   return layers;
 }

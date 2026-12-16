@@ -19,7 +19,8 @@
      hiking trails).
 
    Draw order is controlled with Leaflet panes (see PANES): a higher z-index
-   draws on top. Within ONE dynamicLayers request, the FIRST entry draws on top.
+   draws on top; every vector-layer label draws in the top pane, labelsP.
+   Within ONE dynamicLayers request, the FIRST entry draws on top.
 
    Scale ranges: each sublayer keeps the scale range set on the server; GeoNB
    IGNORES minScale/maxScale sent in dynamicLayers, so per-zoom visibility is
@@ -67,7 +68,7 @@ const PANES = {
   countiesP: 230, contoursP: 235, railwayP: 238,
   roadsP: 245,
   parcelsP: 250, trailsP: 252, buildingsP: 255,
-  placenamesP: 260
+  labelsP: 300        // every label (js/labels.js), above all map layers
 };
 Object.entries(PANES).forEach(([name, z]) => {
   map.createPane(name).style.zIndex = z;
@@ -222,12 +223,14 @@ const { roads, casing: roadCasing } = createRoadLayers({ pane: 'roadsP' });
 roads.addTo(map);
 roadCasing.addTo(map);
 
-/* Labels are drawn on canvas, which can't wait for web fonts: once the label
-   fonts (fonts/, see js/labels.js) have loaded, lay the labels out again. */
-loadMapFonts(() => {
-  [roads, hydro, crownLand, wildlife, nationalParks, parks, cityParks, counties, parishes, railway, placeNames]
-    .forEach(layer => { layer.clearLayout(); layer.redraw(); });
-});
+/* ── Labels ─────────────────────────────────────────────────────────────────
+   Every label of the vector layers above is drawn by one layer on top of
+   the map (js/labels.js). Placement priority: place names, then route
+   shields and street names, county, water, parish and station names.
+   Labels are drawn on canvas, which can't wait for web fonts: once the
+   label fonts (fonts/) have loaded, they are laid out again. */
+createLabelLayer(map, [placeNames, roads, counties, hydro, parishes, railway]);
+loadMapFonts();
 
 /* ── Parcels (z15+) ─────────────────────────────────────────────────────── */
 const parcels = styledMapLayer(GEONB + 'GeoNB_SNB_Parcels/MapServer', [
