@@ -127,16 +127,22 @@ function roadPaintRules(showCasing) {
 }
 
 /**
- * Wraps a label symbolizer so that labels with the same text are kept at
- * least `distance` px apart. Needed for route shields: roads are stored as
- * many short segments, and each segment would otherwise get its own shield.
+ * Wraps a label symbolizer so that labels with the same key are kept at
+ * least `distance` px apart. `key(feature)` defaults to the feature's name.
+ * Used for route shields (roads are stored as many short segments, each of
+ * which would otherwise get its own shield) and for the repeated label
+ * points of large polygons (hosted.js).
  */
 class Deduplicated {
-  constructor(inner, distance) { this.inner = inner; this.distance = distance; }
+  constructor(inner, distance, key) {
+    this.inner = inner;
+    this.distance = distance;
+    this.key = key || (f => f.props.name);
+  }
   place(layout, geom, feature) {
     const labels = this.inner.place(layout, geom, feature);
     if (labels) {
-      const key = 'shield:' + this.inner.text.get(layout.zoom, feature);
+      const key = this.key(feature);
       labels.forEach(l => { l.deduplicationKey = key; l.deduplicationDistance = this.distance; });
     }
     return labels;
@@ -153,7 +159,7 @@ function roadLabelRules() {
       symbolizer: new Deduplicated(new P.ShieldSymbolizer({
         labelProps: ['ref'], fontFamily: 'Arial, sans-serif', fontWeight: 700, fontSize: 10,
         fill: '#fff', background: (z, f) => (isFreeway(f.props.class) ? '#2e7d32' : '#1f4e9c'), padding: 2
-      }), 300),
+      }), 300, f => 'shield:' + f.props.ref),
       // sort receives feature properties: major-road shields win placement
       sort: (a, b) => (isMajor(b.class) - isMajor(a.class)) },
     { dataLayer: 'roads', minzoom: 15,
