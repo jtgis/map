@@ -205,14 +205,14 @@ const {
 [hydro, crownLand, wildlife, nationalParks, parks, cityParks, counties, parishes, railway, placeNames]
   .forEach(layer => layer.addTo(map));
 
-/* ── Contours (z14+) ────────────────────────────────────────────────────────
+/* ── Contours (z14+, off by default: turn on in the layer control) ──────────
    Sublayer 0 = 50 m contours (heavier), 1 = 10 m contours (finer).
    Server scale ranges: 0 → 1:150,000–1:50,000, 1 → below 1:50,000, so at
    the zooms where this layer is on (z14+) the server only draws the 10 m set. */
 const contours = styledMapLayer(GEONB + 'GeoNB_SNB_Contours/MapServer', [
   dl(0, simple(sls([140, 95, 45, 255], 1.2))),
   dl(1, simple(sls([165, 125, 75, 255], 0.6)))
-], { pane: 'contoursP', opacity: 0.75, format: 'png8', minZoom: 14 }).addTo(map);
+], { pane: 'contoursP', opacity: 0.75, format: 'png8', minZoom: 14 });
 
 /* ── Roads (NB Road Network) ────────────────────────────────────────────────
    Drawn in the browser from pre-built vector tiles hosted on this site
