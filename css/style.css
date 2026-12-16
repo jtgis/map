@@ -2,12 +2,33 @@
    nbmap — stylesheet
    --------------------------------------------------------------------------
    Sections:
+     0. Map label fonts (self-hosted, see fonts/LICENSE.md)
      1. Page + map container
      2. Credits button / panel (bottom-right "i")
      3. Leaflet toolbar buttons
      4. Tool panels (shared look for every tool)
      5. Legend swatches shown inside the layer control
    ========================================================================== */
+
+/* ── 0. Map label fonts ───────────────────────────────────────────────────
+   Used by the canvas labels in js/labels.js. Variable fonts: one file
+   covers every weight. Latin subset (English and French place names). */
+@font-face {
+  font-family: "Source Sans 3"; font-style: normal; font-weight: 200 900; font-display: swap;
+  src: url(../fonts/source-sans-3.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Source Sans 3"; font-style: italic; font-weight: 200 900; font-display: swap;
+  src: url(../fonts/source-sans-3-italic.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Source Serif 4"; font-style: normal; font-weight: 200 900; font-display: swap;
+  src: url(../fonts/source-serif-4.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Source Serif 4"; font-style: italic; font-weight: 200 900; font-display: swap;
+  src: url(../fonts/source-serif-4-italic.woff2) format("woff2");
+}
 
 /* ── 1. Page + map container ─────────────────────────────────────────────── */
 [hidden] { display: none !important; }   /* let the hidden attribute beat .btn etc. */

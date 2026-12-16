@@ -19,7 +19,7 @@
    Styling reproduces the old server-rendered tiers. Widths in this file
    are in CSS pixels (the old ArcGIS widths were points: px = pt × 4/3).
 
-   Depends on: Leaflet, protomaps-leaflet (global `protomapsL`).
+   Depends on: Leaflet, protomaps-leaflet (global `protomapsL`), labels.js.
    Provides:   createRoadLayers(options) → { roads, casing }
    ========================================================================== */
 
@@ -149,25 +149,24 @@ class Deduplicated {
   }
 }
 
-/** Label rules: route numbers in shields, street names along the line. */
+/** Label rules: NB route markers, street names along the line. */
 function roadLabelRules() {
   const P = protomapsL;
   const shieldFrom = cls => (isMajor(cls) ? 9 : cls === 'NBDOT Local Numbered' ? 12 : 99);
   return [
     { dataLayer: 'roads',
       filter: (z, f) => f.props.ref && z >= shieldFrom(f.props.class),
-      symbolizer: new Deduplicated(new P.ShieldSymbolizer({
-        labelProps: ['ref'], fontFamily: 'Arial, sans-serif', fontWeight: 700, fontSize: 10,
-        fill: '#fff', background: (z, f) => (isFreeway(f.props.class) ? '#2e7d32' : '#1f4e9c'), padding: 2
-      }), 300, f => 'shield:' + f.props.ref),
+      // NB route marker (province outline / Trans-Canada leaf), see labels.js
+      symbolizer: new Deduplicated(new RouteShield(), 300, f => 'shield:' + f.props.ref),
       // sort receives feature properties: major-road shields win placement
       sort: (a, b) => (isMajor(b.class) - isMajor(a.class)) },
     { dataLayer: 'roads', minzoom: 15,
       filter: (z, f) => f.props.name && f.props.class !== 'Ferry',
-      symbolizer: new P.LineLabelSymbolizer({
-        labelProps: ['name'], fontFamily: 'Arial, sans-serif', fontSize: 10,
-        fill: '#333', stroke: 'rgba(255,255,255,0.9)', width: 3, position: P.LineLabelPlacement.Center
-      }) }
+      // upright sans along the street, dark grey: readable on the white road
+      // and its casing without a halo
+      symbolizer: new P.LineLabelSymbolizer(Object.assign(
+        label({ font: SANS, size: 11, color: '#3a3a3a' }),
+        { position: P.LineLabelPlacement.Center })) }
   ];
 }
 

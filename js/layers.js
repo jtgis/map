@@ -222,6 +222,13 @@ const { roads, casing: roadCasing } = createRoadLayers({ pane: 'roadsP' });
 roads.addTo(map);
 roadCasing.addTo(map);
 
+/* Labels are drawn on canvas, which can't wait for web fonts: once the label
+   fonts (fonts/, see js/labels.js) have loaded, lay the labels out again. */
+loadMapFonts(() => {
+  [roads, hydro, crownLand, wildlife, nationalParks, parks, cityParks, counties, parishes, railway, placeNames]
+    .forEach(layer => { layer.clearLayout(); layer.redraw(); });
+});
+
 /* ── Parcels (z15+) ─────────────────────────────────────────────────────── */
 const parcels = styledMapLayer(GEONB + 'GeoNB_SNB_Parcels/MapServer', [
   dl(0, simple(sfs([0, 0, 0, 0], sls([178, 178, 178, 255], 0.5))))

@@ -25,8 +25,8 @@
    drawing empty tiles at zooms where it shows nothing. A layer's data only exists in tiles from the zoom set in
    scripts/build-tiles.sh.
 
-   Depends on: Leaflet, protomaps-leaflet (global `protomapsL`), pt() and
-               Deduplicated from roads.js.
+   Depends on: Leaflet, protomaps-leaflet (global `protomapsL`), label()
+               and fonts from labels.js, pt() and Deduplicated from roads.js.
    Provides:   createHostedLayers(paneFor) → { crownLand, wildlife, ... , hydro }
    ========================================================================== */
 
@@ -64,46 +64,42 @@ function fillRules(dataLayer, fill, outline, minzoom) {
   return rules;
 }
 
-/** Halo'd text label options (sizes in pt, like the old ArcGIS labels). */
-function textStyle(family, sizePt, fill, haloAlpha, haloPt, weight, style) {
-  return {
-    labelProps: ['name'], fontFamily: family, fontSize: pt(sizePt),
-    fontWeight: weight, fontStyle: style, fill,
-    stroke: rgba(255, 255, 255, haloAlpha), width: pt(haloPt) * 2,  // a halo is half the stroke
-    maxLineChars: 40     // don't wrap names onto several lines
-  };
-}
-
-const CALIBRI = 'Calibri, Carlito, "Segoe UI", sans-serif';
-const CAMBRIA = 'Cambria, Caladea, Georgia, serif';
-
-/**
- * Place-name label styles: [tile sublayer group, codes, first map zoom,
- * colour, size pt, halo alpha, halo pt, italic?]. Groups are the service's
- * sublayers: 0 populated places, 1 administrative areas, 2 constructed
- * features, 3 terrain features. Listed in placement priority order.
+/*
+ * Place-name label styles, following the usual cartographic conventions
+ * (fonts and label() are in labels.js; no halos — each colour is dark
+ * enough to read on the map by itself):
+ *   settlements      upright sans, size and weight by rank, near-black
+ *   parks            italic sans, green
+ *   water features   italic serif, blue
+ *   landforms        italic serif, brown
+ *   man-made sites   small upright sans, grey
+ * Entries: [tile sublayer group, codes, first map zoom, label options].
+ * Groups are the service's sublayers: 0 populated places, 1 administrative
+ * areas, 2 constructed features, 3 terrain features. Listed in placement
+ * priority order.
  */
+const WATER_TEXT = '#174f86', TERRAIN_TEXT = '#7a4e22', PARK_TEXT = '#3d6b1f';
 const PLACE_STYLES = [
-  [0, ['CITY'], 0, rgba(30, 30, 30), 11, 200, 1.2],
-  [0, ['TOWN', 'MUN1', 'VILG'], 9, rgba(50, 50, 50), 9, 190, 1],
-  [1, ['PARK'], 11, rgba(56, 90, 0), 8, 190, 0.8, true],
-  [1, ['MUN1'], 11, rgba(50, 50, 50), 8, 180, 0.8],
-  [3, ['MTN', 'CLF'], 11, rgba(100, 70, 40), 8, 190, 0.8, true],
-  [3, ['CAPE', 'BCH', 'SHL'], 11, rgba(20, 90, 170), 8, 190, 0.8, true],
-  [2, ['HYDR'], 11, rgba(30, 80, 140), 7, 190, 0.8, true],
-  [0, ['UNP'], 13, rgba(80, 80, 80), 8, 180, 0.8],
-  [2, ['MAR', 'MIL', 'ROAD'], 12, rgba(80, 80, 80), 7, 180, 0.8],
-  [3, ['VALL', 'PLN', 'VEGL', 'CAVE'], 12, rgba(100, 70, 40, 220), 7, 180, 0.8, true]
+  [0, ['CITY'], 0, { size: 15, weight: 600, color: '#1a1a1a' }],
+  [0, ['TOWN', 'MUN1', 'VILG'], 9, { size: 12.5, weight: 600, color: '#2b2b2b' }],
+  [1, ['PARK'], 11, { size: 11, italic: true, color: PARK_TEXT }],
+  [1, ['MUN1'], 11, { size: 11, weight: 600, color: '#2b2b2b' }],
+  [3, ['MTN', 'CLF'], 11, { font: SERIF, size: 11, italic: true, color: TERRAIN_TEXT }],
+  [3, ['CAPE'], 11, { font: SERIF, size: 11, italic: true, color: TERRAIN_TEXT }],
+  [3, ['BCH', 'SHL'], 11, { font: SERIF, size: 11, italic: true, color: WATER_TEXT }],
+  [2, ['HYDR'], 11, { font: SERIF, size: 11.5, italic: true, color: WATER_TEXT }],
+  [0, ['UNP'], 13, { size: 11, color: '#444' }],
+  [2, ['MAR', 'MIL', 'ROAD'], 12, { size: 10.5, color: '#555' }],
+  [3, ['VALL', 'PLN', 'VEGL', 'CAVE'], 12, { font: SERIF, size: 10.5, italic: true, color: TERRAIN_TEXT }]
 ];
 
 function placeLabelRules() {
   const P = protomapsL;
-  return PLACE_STYLES.map(([group, codes, minzoom, fill, size, haloA, haloPt, italic]) => ({
+  return PLACE_STYLES.map(([group, codes, minzoom, style]) => ({
     dataLayer: 'places', minzoom,
     filter: (z, f) => f.props.group === group && codes.includes(f.props.code),
     // "above right" of the (invisible) point, like the old labels
-    symbolizer: new P.OffsetTextSymbolizer(Object.assign(
-      textStyle(CALIBRI, size, fill, haloA, haloPt, 700, italic ? 'italic' : undefined),
+    symbolizer: new P.OffsetTextSymbolizer(Object.assign(label(style),
       { offsetX: 2, offsetY: -2, placements: [P.TextPlacements.Ne] }))
   }));
 }
@@ -143,16 +139,17 @@ function createHostedLayers(pane) {
       { dataLayer: 'wetland', minzoom: 12,
         symbolizer: new P.LineSymbolizer({ color: rgba(110, 155, 195), width: 1 }) }
     ], [
-      // The service's own default labels (blue italic), from zoom 13.
+      // Blue italic serif, the convention for water, from zoom 13. The layer
+      // is drawn at 70% opacity, so the blue is darker than WATER_TEXT.
       // Lakes and rivers have label points every ~2 km (scripts/fetch_layers.py)
       // and a stream's segments are joined per name; repeats of one name
       // (lake or stream) closer than 300-400 px are hidden.
       { dataLayer: 'water_label', minzoom: 13,
         symbolizer: new Deduplicated(new P.CenteredTextSymbolizer(
-          textStyle('Arial, sans-serif', 9, rgba(0, 77, 168), 255, 1, 400, 'italic')), 400) },
+          label({ font: SERIF, size: 12, weight: 600, italic: true, color: '#05264d' })), 400) },
       { dataLayer: 'stream', minzoom: 13, filter: (z, f) => f.props.name,
         symbolizer: new Deduplicated(new P.LineLabelSymbolizer(Object.assign(
-          textStyle('Arial, sans-serif', 7, rgba(0, 77, 168), 255, 1, 400, 'italic'),
+          label({ font: SERIF, size: 11, weight: 600, italic: true, color: '#07305e' }),
           { position: P.LineLabelPlacement.Above })), 300) }
     ], Object.assign({ opacity: 0.7, minZoom: 8, attribution }, pane('hydroP'))),
 
@@ -181,7 +178,8 @@ function createHostedLayers(pane) {
       // label points: one per county plus a 25 km grid (scripts/fetch_layers.py)
       [{ dataLayer: 'county_label', minzoom: 8, maxzoom: 11,
          symbolizer: new Deduplicated(new P.CenteredTextSymbolizer(
-           textStyle(CAMBRIA, 14, rgba(85, 55, 35), 210, 1.2, 700, 'italic')), 500) }],
+           // spaced serif capitals, the convention for administrative areas
+           label({ font: SERIF, size: 13, weight: 600, caps: true, spacing: 2, color: '#6b4f3a' })), 500) }],
       Object.assign({ minZoom: 8, attribution }, pane('countiesP'))),
 
     parishes: hostedLayer(base,
@@ -191,7 +189,7 @@ function createHostedLayers(pane) {
       // label points: one per parish plus a 5 km grid
       [{ dataLayer: 'parish_label', minzoom: 12,
          symbolizer: new Deduplicated(new P.CenteredTextSymbolizer(
-           textStyle(CAMBRIA, 10, rgba(80, 55, 40, 220), 180, 0.8, 700, 'italic')), 400) }],
+           label({ font: SERIF, size: 10.5, caps: true, spacing: 1.5, color: '#8a6e5a' })), 400) }],
       Object.assign({ minZoom: 10, attribution }, pane('countiesP'))),
 
     railway: hostedLayer(base, [
@@ -201,7 +199,7 @@ function createHostedLayers(pane) {
     ], [
       { dataLayer: 'station', minzoom: 15,
         symbolizer: new P.OffsetTextSymbolizer(Object.assign(
-          textStyle('Arial, sans-serif', 7, rgba(50, 50, 50), 220, 1),
+          label({ size: 10, color: '#333' }),
           { offsetX: 4, offsetY: -4, placements: [P.TextPlacements.Ne] })) }
     ], Object.assign({ minZoom: 13, attribution }, pane('railwayP'))),
 

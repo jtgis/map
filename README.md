@@ -12,6 +12,8 @@ It is a static site with no build step: open `index.html` through any web server
 | `index.html` | Page markup: map container, tool panels, credits. Loads everything else. |
 | `css/style.css` | All styling. |
 | `js/layers.js` | Map setup, every data layer, the styling of the server-rendered ones, layer control and legend. |
+| `js/labels.js` | Label typography (fonts, colours, conventions) and the New Brunswick route-marker shields, shared by the road and hosted layers. |
+| `fonts/` | Self-hosted label fonts: Source Sans 3 and Source Serif 4 (SIL Open Font License, see `fonts/LICENSE.md`). |
 | `js/roads.js` | Roads: vector-tile layer drawn in the browser from `data/roads.pmtiles`, with its styles, shields and street labels. |
 | `js/hosted.js` | The other hosted vector-tile layers (hydrography, crown land, parks, counties, parishes, railway, place names), drawn from `data/base.pmtiles` and `data/hydro.pmtiles`, with their styles and labels. |
 | `js/tools.js` | Toolbar and tools: coordinates and elevation, measure distance and area, go to, add data, draw, GPS. |
