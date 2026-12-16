@@ -39,7 +39,7 @@ proj4 2.9.0, protomaps-leaflet 5.1.0 (draws the hosted vector tiles), and html2c
 | Provincial Parks | `geonb.snb.ca` GeoNB_DNR_ProvincialParks | Hosted copy: `base.pmtiles` |
 | City Parks | Fredericton, Moncton and Saint John ArcGIS Online feature services | Hosted copy: `base.pmtiles` |
 | Counties, Parishes | `geonb.snb.ca` GeoNB_SNB_Counties | Hosted copy: `base.pmtiles` |
-| Contours | `geonb.snb.ca` GeoNB_SNB_Contours | MapServer (styled) |
+| Contours | `geonb.snb.ca` GeoNB_SNB_Contours | MapServer (styled, off by default) |
 | Railway | `geonb.snb.ca` GeoNB_SNB_NRWN | Hosted copy: `base.pmtiles` |
 | Road Casing, Roads | `geonb.snb.ca` GeoNB_Basemap_NBRN | Hosted copy: `roads.pmtiles` |
 | Parcels | `geonb.snb.ca` GeoNB_SNB_Parcels | MapServer (styled) |
