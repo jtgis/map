@@ -149,15 +149,17 @@ class Deduplicated {
   }
 }
 
-/** Label rules: NB route markers, street names along the line. */
+/** Label rules: route numbers in shields, street names along the line. */
 function roadLabelRules() {
   const P = protomapsL;
   const shieldFrom = cls => (isMajor(cls) ? 9 : cls === 'NBDOT Local Numbered' ? 12 : 99);
   return [
     { dataLayer: 'roads',
       filter: (z, f) => f.props.ref && z >= shieldFrom(f.props.class),
-      // NB route marker (province outline / Trans-Canada leaf), see labels.js
-      symbolizer: new Deduplicated(new RouteShield(), 300, f => 'shield:' + f.props.ref),
+      symbolizer: new Deduplicated(new P.ShieldSymbolizer({
+        labelProps: ['ref'], fontFamily: 'Arial, sans-serif', fontWeight: 700, fontSize: 10,
+        fill: '#fff', background: (z, f) => (isFreeway(f.props.class) ? '#2e7d32' : '#1f4e9c'), padding: 2
+      }), 300, f => 'shield:' + f.props.ref),
       // sort receives feature properties: major-road shields win placement
       sort: (a, b) => (isMajor(b.class) - isMajor(a.class)) },
     { dataLayer: 'roads', minzoom: 15,
