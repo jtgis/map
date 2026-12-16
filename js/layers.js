@@ -223,8 +223,13 @@ const { roads, casing: roadCasing } = createRoadLayers({ pane: 'roadsP' });
 roads.addTo(map);
 roadCasing.addTo(map);
 
-/* Labels are drawn on canvas, which can't wait for web fonts: once the label
-   fonts (fonts/, see js/labels.js) have loaded, lay the labels out again. */
+/* ── Labels ─────────────────────────────────────────────────────────────────
+   Every label of the vector layers above is drawn by one layer on top of
+   the map (js/labels.js). Placement priority: place names, then route
+   shields and street names, county, water, parish and station names.
+   Labels are drawn on canvas, which can't wait for web fonts: once the
+   label fonts (fonts/) have loaded, they are laid out again. */
+createLabelLayer(map, [placeNames, roads, counties, hydro, parishes, railway]);
 loadMapFonts();
 
 /* ── Parcels (z15+) ─────────────────────────────────────────────────────── */

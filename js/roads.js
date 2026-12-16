@@ -184,13 +184,13 @@ function createRoadLayers(options) {
     url: ROADS_PMTILES,
     maxDataZoom: 14            // tiles are built to tile zoom 14 (map zoom 15); deeper zooms scale them up
   };
-  // shields and street names draw in the top label pane (labels.js), from
-  // the same tiles as the roads
+  // shields and street names are drawn by the shared label layer (labels.js),
+  // from the same tiles as the roads
   const roads = vectorLayer(Object.assign({}, source, {
     attribution: '© Government of New Brunswick',
     paintRules: roadPaintRules(() => casingOn),
     labelRules: roadLabelRules()
-  }, options), protomapsL.sourcesToViews(source));
+  }, options), protomapsL.sourcesToViews(source), 'roads');
 
   const casing = L.layerGroup();
   casing.on('add', () => { casingOn = true; roads.redraw(); });
