@@ -11,9 +11,10 @@
    Colour carries the meaning (blue = water, brown = terrain and boundaries,
    green = parks, near-black = places), and every text colour is dark enough
    to read directly on the light map and its tinted fills, so labels need no
-   white halo ("mask") around them.
+   white halo ("mask") around them. All labels draw in one pane above every
+   map layer (vectorLayer() below), so features never cover them.
 
-   Provides: SANS, SERIF, MAP_FONTS, label(), loadMapFonts()
+   Provides: SANS, SERIF, MAP_FONTS, label(), vectorLayer(), loadMapFonts()
    ========================================================================== */
 
 const SANS = '"Source Sans 3", "Segoe UI", Arial, sans-serif';
@@ -44,13 +45,59 @@ function label(o) {
   };
 }
 
+/* ── Labels on top ──────────────────────────────────────────────────────────
+   protomaps-leaflet draws a layer's labels on the same canvas as its
+   features, in the layer's own pane, so labels of a low layer (water,
+   counties, railway) would be covered by the layers above it (roads,
+   buildings). vectorLayer() therefore splits a layer in two: the features
+   stay in their pane, and the labels are drawn by a companion layer in
+   LABEL_PANE, above every map layer. Both share one tile cache (`views`),
+   and the companion is added and removed with its layer, so the layer
+   control and legend still deal with one layer. */
+
+const LABEL_PANE = 'labelsP';     // created in layers.js (see PANES)
+const LABEL_LAYERS = [];          // every layer drawing labels, for loadMapFonts()
+
 /**
- * Load the map fonts, then call `redraw` so labels drawn with fallback fonts
- * are laid out again with the right ones. Does nothing extra if the fonts
- * are already loaded (e.g. from the browser cache).
+ * Create a protomaps layer whose labels draw in LABEL_PANE.
+ * @param {object} options  protomaps leafletLayer options (paintRules,
+ *                          labelRules, pane, minZoom, opacity, ...)
+ * @param {object} [views]  shared tile views (see sharedTiles in hosted.js)
+ * @returns the feature layer; add/remove it as usual
  */
-function loadMapFonts(redraw) {
+function vectorLayer(options, views) {
+  const make = o => {
+    const l = protomapsL.leafletLayer(o);
+    if (views) l.views = views;     // internal field of protomaps-leaflet 5.1.0
+    return l;
+  };
+  const paintRules = options.paintRules || [], labelRules = options.labelRules || [];
+  if (!labelRules.length) return make(options);
+  // labels only (e.g. place names): one layer, straight into the label pane
+  if (!paintRules.length) {
+    const only = make(Object.assign({}, options, { pane: LABEL_PANE }));
+    LABEL_LAYERS.push(only);
+    return only;
+  }
+  const layer = make(Object.assign({}, options, { labelRules: [] }));
+  // full opacity: a layer's opacity is for its features, not its text
+  const labels = make(Object.assign({}, options, { paintRules: [], pane: LABEL_PANE, opacity: 1 }));
+  layer.on('add', e => e.target._map.addLayer(labels));
+  layer.on('remove', () => labels.remove());
+  layer.labels = labels;
+  LABEL_LAYERS.push(labels);
+  return layer;
+}
+
+/**
+ * Load the map fonts, then lay out every label layer again, so labels drawn
+ * with fallback fonts are redrawn with the right ones. Does nothing if the
+ * fonts are already loaded (e.g. from the browser cache).
+ */
+function loadMapFonts() {
   if (!document.fonts) return;
   if (MAP_FONTS.every(f => document.fonts.check(f))) return;
-  Promise.all(MAP_FONTS.map(f => document.fonts.load(f))).then(redraw, () => {});
+  Promise.all(MAP_FONTS.map(f => document.fonts.load(f))).then(() => {
+    LABEL_LAYERS.forEach(layer => { layer.clearLayout(); layer.redraw(); });
+  }, () => {});
 }
