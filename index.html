@@ -4,12 +4,14 @@
 
   This page is a static site (GitHub Pages, no build step). Code lives in:
     css/style.css     all styling
+    js/labels.js      label fonts + typographic conventions
     js/roads.js       roads, drawn in the browser from data/roads.pmtiles
     js/hosted.js      hydrography, parks, boundaries, railway, place names,
                       drawn in the browser from data/base.pmtiles + hydro.pmtiles
     js/layers.js      map setup, every data layer, the layer control + legend
     js/tools.js       toolbar and tools (coordinates, measure, go-to, add data, draw, GPS)
     js/export.js      PNG / GeoTIFF export (html2canvas is loaded only when used)
+    fonts/            Source Sans 3 + Source Serif 4 (SIL OFL), used for map labels
     data/nb-outline.geojson  simplified provincial outline used to clip Land Cover
     data/*.pmtiles           vector tiles built monthly by scripts/build-tiles.sh
 
@@ -36,6 +38,10 @@
   <script defer src="https://unpkg.com/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js"></script>
 
   <link rel="stylesheet" href="css/style.css" />
+  <!-- Map label fonts: fetched early so labels draw in them the first time. -->
+  <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/source-serif-4-italic.woff2" as="font" type="font/woff2" crossorigin />
+  <script defer src="js/labels.js"></script>
   <script defer src="js/roads.js"></script>
   <script defer src="js/hosted.js"></script>
   <script defer src="js/layers.js"></script>
@@ -157,7 +163,8 @@
     Place Names &mdash; GeoNB / NRCan<br>
     Elevation (DEM) &mdash; GeoNB<br>
     Hiking Trails &mdash; <a href="https://waymarkedtrails.org">Waymarked Trails</a> / &copy; OpenStreetMap contributors<br>
-    <br>Map &mdash; <a href="https://leafletjs.com">Leaflet</a> + <a href="https://esri.github.io/esri-leaflet/">Esri Leaflet</a>
+    <br>Label fonts &mdash; Source Sans 3 &amp; Source Serif 4 (Adobe, SIL OFL)<br>
+    Map &mdash; <a href="https://leafletjs.com">Leaflet</a> + <a href="https://esri.github.io/esri-leaflet/">Esri Leaflet</a>
   </div>
 </body>
 </html>

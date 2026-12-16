@@ -19,7 +19,7 @@
    Styling reproduces the old server-rendered tiers. Widths in this file
    are in CSS pixels (the old ArcGIS widths were points: px = pt × 4/3).
 
-   Depends on: Leaflet, protomaps-leaflet (global `protomapsL`).
+   Depends on: Leaflet, protomaps-leaflet (global `protomapsL`), labels.js.
    Provides:   createRoadLayers(options) → { roads, casing }
    ========================================================================== */
 
@@ -164,10 +164,11 @@ function roadLabelRules() {
       sort: (a, b) => (isMajor(b.class) - isMajor(a.class)) },
     { dataLayer: 'roads', minzoom: 15,
       filter: (z, f) => f.props.name && f.props.class !== 'Ferry',
-      symbolizer: new P.LineLabelSymbolizer({
-        labelProps: ['name'], fontFamily: 'Arial, sans-serif', fontSize: 10,
-        fill: '#333', stroke: 'rgba(255,255,255,0.9)', width: 3, position: P.LineLabelPlacement.Center
-      }) }
+      // upright sans along the street, dark grey: readable on the white road
+      // and its casing without a halo
+      symbolizer: new P.LineLabelSymbolizer(Object.assign(
+        label({ font: SANS, size: 11, color: '#3a3a3a' }),
+        { position: P.LineLabelPlacement.Center })) }
   ];
 }
 
