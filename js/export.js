@@ -1,16 +1,19 @@
 /* ==========================================================================
    nbmap — export the current view as PNG or GeoTIFF
    --------------------------------------------------------------------------
-   Depends on: Leaflet, `map` + `imagery` (layers.js), ACTIONS/$/downloadBlob
+   Depends on: Leaflet, `map`, MAP_BACKGROUND, nbOutline, nbFill, landCover
+   (layers.js), ACTIONS/$/downloadBlob
    (tools.js). html2canvas is loaded on first use only, so it costs nothing
    for visitors who never export.
 
    How the capture works
    ---------------------
-   The Esri imagery tiles can't be read back by html2canvas, so when imagery
-   is on it is hidden during capture and fetched instead as ONE image from
-   Esri's export endpoint (CORS-enabled) for exactly the current extent.
-   Everything else is captured with html2canvas and drawn on top.
+   The Esri imagery tiles (always on, as the background around New
+   Brunswick) can't be read back by html2canvas, so they are hidden during
+   capture and fetched instead as ONE image from Esri's export endpoint
+   (CORS-enabled) for exactly the current extent. The fill that covers the
+   imagery inside NB and the NB-clipped Land Cover are drawn from the
+   outline; everything else is captured with html2canvas and drawn on top.
 
    GeoTIFF georeferencing
    ----------------------
@@ -46,47 +49,80 @@ function mercatorExtent() {
   return { xmin: sw.x, ymin: sw.y, xmax: ne.x, ymax: ne.y };
 }
 
-/** Fetch Esri World Imagery for the extent as one image (null on failure). */
-function fetchImagery(ext, w, h) {
-  const url = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export' +
-    `?bbox=${ext.xmin},${ext.ymin},${ext.xmax},${ext.ymax}&bboxSR=3857&imageSR=3857` +
-    `&size=${w},${h}&format=jpg&f=image`;
+/** Load an image that can be drawn on a canvas and read back (null on failure, e.g. no CORS). */
+function loadImage(url) {
   return new Promise(resolve => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);   // export the rest of the map without imagery
+    img.onerror = () => resolve(null);   // export the rest of the map without it
     img.src = url;
   });
+}
+
+/** Fetch Esri World Imagery for the extent as one image (null on failure). */
+function fetchImagery(ext, w, h) {
+  return loadImage('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export' +
+    `?bbox=${ext.xmin},${ext.ymin},${ext.xmax},${ext.ymax}&bboxSR=3857&imageSR=3857` +
+    `&size=${w},${h}&format=jpg&f=image`);
+}
+
+/** Trace the New Brunswick outline on a canvas, in map-container pixels. */
+function traceOutline(ctx, rings) {
+  ctx.beginPath();
+  rings.forEach(poly => poly.forEach(ring => ring.forEach(([lat, lng], i) => {
+    const p = map.latLngToContainerPoint([lat, lng]);
+    ctx[i ? 'lineTo' : 'moveTo'](p.x, p.y);
+  })));
 }
 
 /** Capture the map as a canvas the size of the map element (CSS pixels). */
 async function captureMap(ext) {
   const container = map.getContainer();
   const w = container.offsetWidth, h = container.offsetHeight;
-  const imageryOn = map.hasLayer(imagery);
   const imageryPane = map.getPane('imageryP');
   const html2canvas = await loadHtml2canvas();
+
+  // The NB fill and the clipped Land Cover are SVGs html2canvas doesn't draw
+  // reliably, so they are drawn here too, from the outline.
+  const fillOn = map.hasLayer(nbFill), landCoverOn = map.hasLayer(landCover);
+  const skipPanes = ['nbFillP', 'landcoverP'].map(n => map.getPane(n));
 
   // Hide the imagery tiles and make the map background transparent, otherwise
   // html2canvas paints the opaque background over the imagery drawn below.
   imageryPane.style.display = 'none';
   container.style.background = 'transparent';
   try {
-    const [imageryImg, overlay] = await Promise.all([
-      imageryOn ? fetchImagery(ext, w, h) : Promise.resolve(null),
+    const [rings, imageryImg, landCoverImg, overlay] = await Promise.all([
+      nbOutline.catch(() => null),
+      fetchImagery(ext, w, h),
+      landCoverOn ? loadImage(landCover.imageUrl([ext.xmin, ext.ymin, ext.xmax, ext.ymax], w, h)) : null,
       html2canvas(container, {
         useCORS: true, allowTaint: false, logging: false, scale: 1, backgroundColor: null,
         // leave toolbar, layer control, scale bar and credits out of the picture
-        ignoreElements: el => el.classList && el.classList.contains('leaflet-control-container')
+        ignoreElements: el => (el.classList && el.classList.contains('leaflet-control-container')) ||
+          skipPanes.includes(el)
       })
     ]);
     const out = document.createElement('canvas');
     out.width = w; out.height = h;
     const ctx = out.getContext('2d');
-    ctx.fillStyle = '#f0f0f0';
+    ctx.fillStyle = MAP_BACKGROUND;
     ctx.fillRect(0, 0, w, h);
     if (imageryImg) { ctx.globalAlpha = 0.8; ctx.drawImage(imageryImg, 0, 0, w, h); ctx.globalAlpha = 1; }
+    if (rings && fillOn) {                         // plain map over the imagery inside NB
+      traceOutline(ctx, rings);
+      ctx.fillStyle = MAP_BACKGROUND;
+      ctx.fill('evenodd');
+    }
+    if (rings && landCoverImg) {                   // Land Cover, clipped to NB
+      ctx.save();
+      traceOutline(ctx, rings);
+      ctx.clip('evenodd');
+      ctx.globalAlpha = landCover.options.opacity;
+      ctx.drawImage(landCoverImg, 0, 0, w, h);
+      ctx.restore();
+    }
     ctx.drawImage(overlay, 0, 0, w, h);
     return out;
   } finally {
