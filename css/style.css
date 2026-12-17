@@ -3,7 +3,7 @@
    --------------------------------------------------------------------------
    Sections:
      0. Map label fonts (self-hosted, see fonts/LICENSE.md)
-     1. Page + map container
+     1. Design tokens, page, wordmark, Leaflet chrome
      2. Credits button / panel (bottom-right "i")
      3. Leaflet toolbar buttons
      4. Tool panels (shared look for every tool)
@@ -30,98 +30,177 @@
   src: url(../fonts/source-serif-4-italic.woff2) format("woff2");
 }
 
-/* ── 1. Page + map container ─────────────────────────────────────────────── */
+/* ── 1. Design tokens, page + map container ──────────────────────────────
+   The tokens are the ones used on fire.nbapps.ca (nbfiremap) and
+   flood.nbapps.ca, so the three maps share one look: Open Sans, frosted
+   white panels, 14–16 px radii and soft shadows. */
+:root {
+  --text: #0f172a; --muted: #5b6474;
+  --panel: rgba(255,255,255,.85); --panel-strong: #fff; --border: #e6eaf1;
+  --glass: rgba(255,255,255,.42); --glass-border: rgba(255,255,255,.55);
+  --glass-blur: blur(20px) saturate(1.4);
+  --radius: 14px; --radius-sm: 10px;
+  --shadow: 0 10px 30px rgba(2,8,20,.08); --shadow-soft: 0 6px 16px rgba(2,8,20,.06);
+  --btn-bg: #fff; --btn-border: #d9dee6; --btn-hover: #f2f4f7;
+  --link: #2563eb; --accent: #2563eb; --danger: #ef4444;
+  --focus: 0 0 0 3px rgba(37,99,235,.28);
+  --font: 'Open Sans', system-ui, -apple-system, sans-serif;
+}
+
 [hidden] { display: none !important; }   /* let the hidden attribute beat .btn etc. */
 
 html, body {
   margin: 0; padding: 0; height: 100%; width: 100%;
-  font-family: "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font: 14px/1.45 var(--font); letter-spacing: .1px; color: var(--text);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
 }
 #map {
   position: absolute; inset: 0;
   background: #f0f0f0;          /* same colour as the land-cover clip mask */
+  font-family: var(--font);
+}
+
+/* Centred wordmark (same as the fire and flood maps) */
+.map-logo {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 1100;
+  display: flex; align-items: center; gap: 6px;
+  font: 500 42px/1 var(--font); letter-spacing: -0.02em; color: #fff;
+  text-shadow: 0 1px 3px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.3);
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.4));
+  pointer-events: none; user-select: none;
+}
+.map-logo .logo-icon { filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+@media (max-width: 640px) {
+  .map-logo { top: 12px; font-size: 26px; gap: 4px; }
+  .map-logo .logo-icon { width: 22px; height: 22px; }
+}
+
+/* Leaflet chrome: leave room for the wordmark, then frosted panels */
+.leaflet-top.leaflet-left, .leaflet-top.leaflet-right { top: 70px; }
+@media (max-width: 640px) {
+  .leaflet-top.leaflet-left, .leaflet-top.leaflet-right { top: 50px; }
+}
+.leaflet-container a { color: var(--link); }
+.leaflet-bar {
+  border: 1px solid var(--border) !important; border-radius: var(--radius-sm) !important;
+  box-shadow: var(--shadow-soft) !important; overflow: hidden;
+  background: var(--panel); backdrop-filter: blur(20px);
+}
+.leaflet-bar a, .leaflet-bar a:hover {
+  background: transparent; color: var(--text); border-bottom-color: var(--border);
+}
+.leaflet-bar a:hover { background: rgba(255,255,255,.6); }
+.leaflet-bar a:first-child, .leaflet-bar a:last-child { border-radius: 0; }
+.leaflet-bar a:focus-visible { outline: none; box-shadow: inset var(--focus); }
+
+.leaflet-control-layers {
+  background: var(--glass); border: 1px solid var(--glass-border) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 8px 32px rgba(2,8,20,.10), 0 1px 0 rgba(255,255,255,.6) inset !important;
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  font: 13px/1.45 var(--font); color: var(--text);
+}
+.leaflet-control-layers-toggle { width: 40px; height: 40px; border-radius: 16px; }
+.leaflet-control-layers-expanded { padding: 10px 14px; }
+.leaflet-control-layers-separator { border-top-color: rgba(0,0,0,.08); }
+
+.leaflet-control-scale-line {
+  background: var(--panel); border-color: var(--muted); color: var(--text);
+  font: 11px var(--font);
+}
+.leaflet-control-attribution {
+  background: var(--panel) !important; border: 1px solid var(--border);
+  border-radius: var(--radius-sm) 0 0 0; font: 11px var(--font);
 }
 
 /* ── 2. Credits button / panel ──────────────────────────────────────────── */
 #attr-btn {
   position: absolute; bottom: 10px; right: 10px; z-index: 1000;
-  width: 28px; height: 28px; border-radius: 50%;
-  background: rgba(255,255,255,0.85); border: 2px solid #666; cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.3); font: italic bold 15px Georgia, serif;
-  color: #555; line-height: 24px; text-align: center; padding: 0;
+  width: 32px; height: 32px; border-radius: 50%; padding: 0;
+  background: var(--panel); border: 1px solid var(--border); cursor: pointer;
+  box-shadow: var(--shadow-soft); backdrop-filter: blur(20px);
+  font: 600 15px/30px var(--font); color: var(--text); text-align: center;
+  transition: transform .2s ease, background .2s ease;
 }
-#attr-btn:hover { background: #fff; }
+#attr-btn:hover { background: var(--panel-strong); transform: translateY(-1px); }
+#attr-btn:focus-visible { outline: none; box-shadow: var(--focus); }
 #attr-panel {
-  display: none; position: absolute; bottom: 44px; right: 10px; z-index: 1000;
+  display: none; position: absolute; bottom: 50px; right: 10px; z-index: 1000;
   max-width: 320px; max-height: 50vh; overflow-y: auto;
-  background: rgba(255,255,255,0.95); border-radius: 6px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.25); padding: 10px 12px;
-  font: 11px/1.5 "Avenir Next", Arial, sans-serif; color: #333;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); backdrop-filter: blur(20px);
+  padding: 12px 14px; font: 12px/1.55 var(--font); color: var(--text);
 }
 #attr-panel.open { display: block; }
-#attr-panel a { color: #0066cc; }
+#attr-panel a { color: var(--link); }
+#attr-panel .attr-more { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--muted); }
 
 /* ── 3. Leaflet toolbar buttons ─────────────────────────────────────────── */
 .leaflet-bar a.tool-btn {
   display: flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px;
+  width: 34px; height: 34px; color: var(--text);
 }
-.leaflet-bar a.tool-btn { color: #333; }
 .leaflet-bar a.tool-btn:hover { color: #000; }
-.leaflet-bar a.active { background: #d0e8ff !important; }
-.leaflet-bar a.tool-btn.active { color: #0b5cad; }
+.leaflet-bar a.active { background: rgba(37,99,235,.12) !important; }
+.leaflet-bar a.tool-btn.active { color: var(--accent); }
 
 /* ── 4. Tool panels ─────────────────────────────────────────────────────── */
 /* Panels are positioned next to their toolbar button by openPanel() in tools.js. */
 .tool-panel {
   display: none; position: fixed; z-index: 1001;
   left: 54px; top: 10px;
-  min-width: 260px; max-width: 340px; background: rgba(255,255,255,0.96);
-  border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,0.25);
-  padding: 10px 14px; font: 12px/1.5 "Avenir Next", Arial, sans-serif; color: #333;
+  min-width: 260px; max-width: 340px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); backdrop-filter: blur(20px);
+  padding: 12px 16px; font: 13px/1.5 var(--font); color: var(--text);
 }
 .tool-panel.open { display: block; }
-.tool-panel h4 { margin: 0 0 6px 0; font-size: 13px; color: #222; }
-.tool-panel .hint { font-size: 11px; color: #666; margin: 0 0 6px; }
-.tool-panel label { display: block; margin: 4px 0; font-size: 11px; }
+.tool-panel h4 { margin: 0 24px 8px 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.tool-panel .hint { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.tool-panel label { display: block; margin: 4px 0; font-size: 12px; color: var(--muted); }
 .tool-panel input[type="text"], .tool-panel select {
-  width: 100%; box-sizing: border-box; padding: 4px 6px; margin: 2px 0 6px;
-  border: 1px solid #ccc; border-radius: 3px; font-size: 11px;
+  width: 100%; box-sizing: border-box; padding: 6px 8px; margin: 3px 0 8px;
+  background: var(--btn-bg); border: 1px solid var(--btn-border); border-radius: 8px;
+  font: 13px var(--font); color: var(--text);
 }
+.tool-panel input:focus-visible, .tool-panel select:focus-visible { outline: none; box-shadow: var(--focus); border-color: var(--accent); }
 .tool-panel .btn {
-  display: inline-block; padding: 4px 12px; margin: 4px 4px 4px 0;
-  background: #4a90d9; color: #fff; border: none; border-radius: 3px;
-  cursor: pointer; font-size: 11px;
+  display: inline-block; padding: 6px 14px; margin: 4px 4px 4px 0;
+  background: var(--accent); color: #fff; border: none; border-radius: 999px;
+  cursor: pointer; font: 600 12px var(--font); transition: filter .2s ease, transform .2s ease;
 }
-.tool-panel .btn:hover { background: #3a7bc8; }
-.tool-panel .btn-danger { background: #d9534f; }
-.tool-panel .btn-danger:hover { background: #c9302c; }
-.tool-panel .btn-secondary { background: #6c757d; }
+.tool-panel .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.tool-panel .btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.tool-panel .btn-danger { background: var(--danger); }
+.tool-panel .btn-secondary { background: #64748b; }
 .tool-panel .btn-block { display: block; width: 100%; text-align: center; }
-.tool-panel .btn-small { font-size: 9px; padding: 1px 6px; margin: 0; }
+.tool-panel .btn-small { font-size: 10px; padding: 2px 8px; margin: 0; }
 .tool-panel .result-box {
-  background: #f5f5f5; padding: 6px 8px; border-radius: 3px;
-  margin: 6px 0; font: 11px/1.6 monospace; word-break: break-all;
+  background: rgba(15,23,42,.05); border: 1px solid var(--border);
+  padding: 6px 8px; border-radius: 8px;
+  margin: 6px 0; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all;
 }
 .tool-panel .close-panel {
-  position: absolute; top: 4px; right: 8px; cursor: pointer;
-  font-size: 16px; color: #999; background: none; border: none;
+  position: absolute; top: 6px; right: 8px; cursor: pointer;
+  width: 26px; height: 26px; border-radius: 50%;
+  font-size: 18px; line-height: 1; color: var(--muted); background: none; border: none;
 }
-.tool-panel .close-panel:hover { color: #333; }
+.tool-panel .close-panel:hover { color: var(--text); background: var(--btn-hover); }
 .tool-panel .unit-group { display: flex; gap: 4px; margin: 4px 0 8px; flex-wrap: wrap; }
 .tool-panel .unit-btn {
-  padding: 2px 8px; background: #e9e9e9; border: 1px solid #ccc;
-  border-radius: 3px; cursor: pointer; font-size: 10px;
+  padding: 3px 10px; background: var(--btn-bg); border: 1px solid var(--btn-border);
+  border-radius: 999px; cursor: pointer; font: 11px var(--font); color: var(--text);
 }
-.tool-panel .unit-btn.active { background: #4a90d9; color: #fff; border-color: #4a90d9; }
-.tool-panel .status { font-size: 11px; color: #666; margin-top: 6px; }
+.tool-panel .unit-btn:hover { background: var(--btn-hover); }
+.tool-panel .unit-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tool-panel .status { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .tool-panel .added-layer {
   display: flex; justify-content: space-between; align-items: center; margin: 2px 0;
 }
 .draw-tools { display: flex; gap: 4px; margin: 6px 0; flex-wrap: wrap; }
-.draw-tools .btn { font-size: 10px; padding: 3px 8px; }
-.draw-tools .btn.active { background: #2d6a4f; }
+.draw-tools .btn { font-size: 11px; padding: 4px 12px; }
+.draw-tools .btn.active { background: #16a34a; }
 
 /* ── 5. Legend swatches in the layer control ────────────────────────────── */
 /* The swatch HTML is built into each overlay's label by legendLabel() in layers.js. */
@@ -138,5 +217,5 @@ html, body {
 .legend-line.thin { height: 1px; }
 .legend-text {
   display: inline-block; width: 16px; flex-shrink: 0; text-align: center;
-  font: bold 10px Calibri, Arial, sans-serif; color: #333;
+  font: bold 10px var(--font); color: var(--text);
 }
