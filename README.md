@@ -73,6 +73,7 @@ live from GeoNB, NRCan and Esri services. A GitHub Action rebuilds the tiles on 
 | --- | --- |
 | `index.html` | Page markup: map container, tool panels, credits. Loads everything else. |
 | `css/style.css` | All styling. |
+| `favicon.svg` | Tab icon (matches the nbapps.ca logo). |
 | `js/layers.js` | Map setup, every data layer, the styling of the server-rendered ones, layer control and legend. |
 | `js/labels.js` | Label typography (fonts, colours, conventions), shared by the road and hosted layers. |
 | `js/property.js` | Property information popup: with Parcels on, clicking a parcel shows its Service New Brunswick assessment (address, assessed value, tax levy, last sale, PAN) and PID, lot area and county, queried from GeoNB at the click point. |
