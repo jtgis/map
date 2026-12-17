@@ -18,6 +18,7 @@ An interactive reference map of New Brunswick: roads, water, parks, Crown land, 
 - **Boundaries**: local governments and rural districts, provincial electoral districts (with MLA) and First Nations lands.
 - **Travel**: 511 road closures and work, winter road conditions, traffic cameras and ferries.
 - **Hiking trails** from Waymarked Trails.
+- **Search**: civic addresses, streets, places, PIDs, PANs and coordinates. Picking an address or lot opens its property popup.
 - **Coordinates and elevation**: click anywhere for latitude and longitude, NB Stereographic (EPSG:2953) coordinates and ground elevation.
 - **Measure**: distance (metres to chains) and area (m² to acres).
 - **Go to**: jump to a latitude and longitude.
@@ -97,6 +98,7 @@ live from GeoNB, NRCan and Esri services. A GitHub Action rebuilds the tiles on 
 | `js/live.js` | 511 road events, winter road conditions, traffic cameras and ferries (read from nbfiremap's hourly copies, since the 511 API needs a key), and ECCC weather radar. |
 | `js/control.js` | The layer control: groups, legend swatches, which layers are on at start. |
 | `js/labels.js` | Label typography (fonts, colours, conventions), shared by the road and hosted layers. |
+| `js/search.js` | The search box: queries GeoNB civic addresses, place names, parcels (PID) and assessment (PAN) as you type; also takes coordinates. |
 | `js/info.js` | Click popups: with Parcels on, clicking a parcel shows its Service New Brunswick assessment (address, assessed value, tax levy, last sale, PAN), PID, lot area, county and flood hazard class; every server-drawn overlay that is on adds what it has at that point. |
 | `js/vector.js` | Draws all the vector-tile layers (roads and hosted layers) together: one canvas for features and one for labels per map tile, with a stand-in layer per map layer for the layer control. |
 | `fonts/` | Self-hosted label fonts: Source Sans 3 and Source Serif 4 (SIL Open Font License, see `fonts/LICENSE.md`). |
