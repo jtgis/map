@@ -14,20 +14,21 @@
      data/hydro.pmtiles   tile layers: water, water_label, coast, wetland,
                           stream
 
-   Each map layer is its own Leaflet layer (so it keeps its pane, opacity and
-   layer-control toggle), but all the base layers share one tile cache: a
-   tile is downloaded and decoded once however many layers draw from it.
+   Each map layer is declared with vectorLayer() (js/vector.js), which gives
+   the layer control a toggle and draws every layer's rules on one shared
+   canvas per tile. All the layers on a file share one tile cache: a tile is
+   downloaded and decoded once however many layers draw from it.
 
    The styles reproduce the old server-rendered layers. ArcGIS sizes were in
    points; here they are CSS pixels (px = pt × 4/3, see pt()). Tiles are drawn
    as 512 px, so map zoom Z uses tile zoom Z-1, and minzoom values below are
-   MAP zooms. Each layer's minZoom option (its first visible zoom) stops it
-   drawing empty tiles at zooms where it shows nothing. A layer's data only exists in tiles from the zoom set in
+   MAP zooms. A layer's data only exists in tiles from the zoom set in
    scripts/build-tiles.sh.
 
    Depends on: Leaflet, protomaps-leaflet (global `protomapsL`), label()
-               and fonts from labels.js, pt() and Deduplicated from roads.js.
-   Provides:   createHostedLayers(paneFor) → { crownLand, wildlife, ... , hydro }
+               and fonts from labels.js, vectorLayer() from vector.js, pt() and
+               Deduplicated from roads.js.
+   Provides:   createHostedLayers() → { crownLand, wildlife, ... , hydro }
    ========================================================================== */
 
 /**
@@ -42,17 +43,13 @@ function sharedTiles(name, url, maxDataZoom) {
   return { name, url, maxDataZoom, views: protomapsL.sourcesToViews({ url, maxDataZoom }) };
 }
 
-/** One hosted map layer, drawing from shared tiles. */
+/** One hosted map layer, drawing from shared tiles (see vectorLayer in vector.js). */
 function hostedLayer(tiles, paintRules, labelRules, options) {
-  // labels go to the shared label layer (vectorLayer in labels.js)
-  return vectorLayer(Object.assign({
-    url: tiles.url,
-    maxDataZoom: tiles.maxDataZoom,   // deeper zooms scale the last tiles up
-    paintRules,
-    labelRules: labelRules || []
-  }, options), tiles.views, tiles.name);
+  return vectorLayer(Object.assign({ paintRules, labelRules: labelRules || [] }, options),
+    tiles.views, tiles.name);
 }
 
+const rgb = (r, g, b) => `rgb(${r},${g},${b})`;
 const rgba = (r, g, b, a = 255) => `rgba(${r},${g},${b},${+(a / 255).toFixed(3)})`;
 
 /** Polygon fill plus optional outline (two paint rules). */
@@ -116,27 +113,31 @@ function hatchPattern(color) {
 }
 
 /**
- * Create every hosted layer. `pane(name)` gives the Leaflet pane options for
- * a PANES entry, so draw order stays defined in one place (layers.js).
+ * Declare every hosted layer. Draw order and label priority are set in one
+ * place, layers.js (createVectorLayers).
  */
-function createHostedLayers(pane) {
+function createHostedLayers() {
   const P = protomapsL;
   // tile zooms as built by scripts/build-tiles.sh
   const base = sharedTiles('base', 'data/base.pmtiles', 14);
   const hydroTiles = sharedTiles('hydro', 'data/hydro.pmtiles', 13);
   const attribution = '© Government of New Brunswick';
   const park = rgba(76, 115, 0), parkEdge = rgba(56, 90, 0, 200);
+  const WATER = rgb(145, 179, 209), WETLAND = rgb(140, 173, 200);
 
   const layers = {
     hydro: hostedLayer(hydroTiles, [
-      // bottom → top (the old request listed them top first)
-      ...fillRules('coast', rgba(120, 165, 205), null, 12),
-      { dataLayer: 'stream', minzoom: 11, symbolizer: new P.LineSymbolizer({ color: rgba(120, 165, 205), width: pt(1.2) }) },
-      ...fillRules('water', rgba(120, 165, 205), null, 8),
+      // bottom → top (the old request listed them top first). Solid colours:
+      // the old layer was rgb(120,165,205) at 70% opacity, which these match
+      // on the map; drawing each shape translucent would show the seams
+      // where water polygons overlap.
+      ...fillRules('coast', WATER, null, 12),
+      { dataLayer: 'stream', minzoom: 11, symbolizer: new P.LineSymbolizer({ color: WATER, width: pt(1.2) }) },
+      ...fillRules('water', WATER, null, 8),
       { dataLayer: 'wetland', minzoom: 12,
-        symbolizer: new P.PolygonSymbolizer({ pattern: hatchPattern(rgba(110, 155, 195)) }) },
+        symbolizer: new P.PolygonSymbolizer({ pattern: hatchPattern(WETLAND) }) },
       { dataLayer: 'wetland', minzoom: 12,
-        symbolizer: new P.LineSymbolizer({ color: rgba(110, 155, 195), width: 1 }) }
+        symbolizer: new P.LineSymbolizer({ color: WETLAND, width: 1 }) }
     ], [
       // Blue italic serif, the convention for water, from zoom 13.
       // Lakes and rivers have label points every ~2 km (scripts/fetch_layers.py)
@@ -149,27 +150,27 @@ function createHostedLayers(pane) {
         symbolizer: new Deduplicated(new P.LineLabelSymbolizer(Object.assign(
           label({ font: SERIF, size: 11, italic: true, color: WATER_TEXT }),
           { position: P.LineLabelPlacement.Above })), 300) }
-    ], Object.assign({ opacity: 0.7, minZoom: 8, attribution }, pane('hydroP'))),
+    ], { attribution }),
 
     crownLand: hostedLayer(base, fillRules('crown', rgba(140, 190, 110), null, 10), null,
-      Object.assign({ opacity: 0.3, minZoom: 10, attribution }, pane('crownlandP'))),
+      { opacity: 0.3, attribution }),
 
     wildlife: hostedLayer(base, fillRules('wildlife', park, { color: parkEdge, width: pt(1.2) }, 10), null,
-      Object.assign({ opacity: 0.6, minZoom: 10, attribution }, pane('wildlifeP'))),
+      { opacity: 0.6, attribution }),
 
     // Leaflet-style colours/opacities from the old feature layer (widths in px)
     nationalParks: hostedLayer(base, [
       { dataLayer: 'natpark', minzoom: 10, symbolizer: new P.PolygonSymbolizer({ fill: '#385a00', opacity: 0.6 }) },
       { dataLayer: 'natpark', minzoom: 10, symbolizer: new P.LineSymbolizer({ color: '#284600', width: 1.4, opacity: 0.78 }) }
-    ], null, Object.assign({ minZoom: 10, attribution: '© Natural Resources Canada' }, pane('natparksP'))),
+    ], null, { attribution: '© Natural Resources Canada' }),
 
     provincialParks: hostedLayer(base, fillRules('provpark', park, { color: parkEdge, width: pt(1.4) }, 10), null,
-      Object.assign({ opacity: 0.6, minZoom: 10, attribution }, pane('parksP'))),
+      { opacity: 0.6, attribution }),
 
     cityParks: hostedLayer(base, [
       { dataLayer: 'citypark', minzoom: 13, symbolizer: new P.PolygonSymbolizer({ fill: '#90c75e', opacity: 0.55 }) },
       { dataLayer: 'citypark', minzoom: 13, symbolizer: new P.LineSymbolizer({ color: '#64a03c', width: 0.6, opacity: 0.78 }) }
-    ], null, Object.assign({ minZoom: 13, attribution: '© Cities of Fredericton, Moncton and Saint John' }, pane('localparksP'))),
+    ], null, { attribution: '© Cities of Fredericton, Moncton and Saint John' }),
 
     counties: hostedLayer(base,
       [{ dataLayer: 'county', minzoom: 8, symbolizer: new P.LineSymbolizer({ color: rgba(100, 65, 45, 190), width: pt(1.2) }) }],
@@ -178,7 +179,7 @@ function createHostedLayers(pane) {
          symbolizer: new Deduplicated(new P.CenteredTextSymbolizer(
            // spaced serif capitals, the convention for administrative areas
            label({ font: SERIF, size: 13, weight: 600, caps: true, spacing: 2, color: '#6b4f3a' })), 500) }],
-      Object.assign({ minZoom: 8, attribution }, pane('countiesP'))),
+      { attribution }),
 
     parishes: hostedLayer(base,
       [{ dataLayer: 'parish', minzoom: 10,
@@ -188,7 +189,7 @@ function createHostedLayers(pane) {
       [{ dataLayer: 'parish_label', minzoom: 12,
          symbolizer: new Deduplicated(new P.CenteredTextSymbolizer(
            label({ font: SERIF, size: 10.5, caps: true, spacing: 1.5, color: '#8a6e5a' })), 400) }],
-      Object.assign({ minZoom: 10, attribution }, pane('countiesP'))),
+      { attribution }),
 
     railway: hostedLayer(base, [
       { dataLayer: 'rail', minzoom: 13, symbolizer: new P.LineSymbolizer({ color: rgba(50, 50, 50, 200), width: pt(1.2) }) },
@@ -199,7 +200,7 @@ function createHostedLayers(pane) {
         symbolizer: new P.OffsetTextSymbolizer(Object.assign(
           label({ size: 10, color: '#333' }),
           { offsetX: 4, offsetY: -4, placements: [P.TextPlacements.Ne] })) }
-    ], Object.assign({ minZoom: 13, attribution }, pane('railwayP'))),
+    ], { attribution }),
 
     placeNames: hostedLayer(base, [], placeLabelRules(),
       { attribution: '© Natural Resources Canada' })    // labels only

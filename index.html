@@ -5,6 +5,7 @@
   This page is a static site (GitHub Pages, no build step). Code lives in:
     css/style.css     all styling
     js/labels.js      label fonts + typographic conventions
+    js/vector.js      draws every vector layer as one feature + one label canvas per tile
     js/roads.js       roads, drawn in the browser from data/roads.pmtiles
     js/hosted.js      hydrography, parks, boundaries, railway, place names,
                       drawn in the browser from data/base.pmtiles + hydro.pmtiles
@@ -42,6 +43,7 @@
   <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/source-serif-4-italic.woff2" as="font" type="font/woff2" crossorigin />
   <script defer src="js/labels.js"></script>
+  <script defer src="js/vector.js"></script>
   <script defer src="js/roads.js"></script>
   <script defer src="js/hosted.js"></script>
   <script defer src="js/layers.js"></script>
