@@ -16,7 +16,7 @@
      with its own popup.
 
    Also defines the shared marker helpers (poiIcon, ZoomGroup, popup HTML
-   helpers) used by js/live.js and js/info.js.
+   helpers) used by js/live.js, js/info.js and js/search.js.
 
    Depends on: Leaflet, esri-leaflet, `map`, GEONB and the style helpers
    (layers.js).
@@ -63,6 +63,7 @@ const GLYPHS = {
   camera: 'M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z',
   ferry: 'M4 21c1.4 0 2.8-.5 4-1.3 2.4 1.7 5.6 1.7 8 0 1.2.8 2.6 1.3 4 1.3v2c-1.4 0-2.7-.3-4-1-2.5 1.3-5.5 1.3-8 0-1.3.7-2.6 1-4 1v-2zm-.1-2L2 12.3c-.1-.3 0-.5.1-.8s.3-.4.6-.5l1.3-.4V6c0-1.1.9-2 2-2h3V1h6v3h3c1.1 0 2 .9 2 2v4.6l1.3.4c.3.1.5.3.6.5s.1.5.1.8L20.1 19c-1.6 0-3-.9-4-2-1 1.1-2.4 2-4 2s-3-.9-4-2c-1 1.1-2.4 2-4 2h-.2zM6 6v4l6-2 6 2V6H6z',
   warning: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
+  pin: 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z',
   closed: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11H7v-2h10v2z'
 };
 
@@ -144,7 +145,7 @@ function poiItem(p, icon, title, popupHtml, minZoom) {
    COMMUNITY
    ========================================================================== */
 
-/* ── Schools (Department of Education; on at start, z11+) ───────────────── */
+/* ── Schools (Department of Education; on at start, z14+) ───────────────── */
 const SCHOOL_COLOR = '#1d4ed8';
 const SCHOOL_NOTE = 'Department of Education and Early Childhood Development via GeoNB.';
 const schools = new ZoomGroup(async () => {
@@ -160,10 +161,11 @@ const schools = new ZoomGroup(async () => {
       row('Website', link(a.strURL, String(a.strURL || '').replace(/^https?:\/\//, '').replace(/\/$/, ''))),
       SCHOOL_NOTE));
   });
-}, { minZoom: 11 });
+}, { minZoom: 14 });
 
 /* ── Health care (Department of Health) ─────────────────────────────────────
-   Hospitals show from z7, the rest from z11. Each sublayer has its own
+   Hospitals show from z7, after-hours clinics from z13, the rest from z14.
+   Each sublayer has its own
    field names, so each has a small function returning popup HTML. */
 const HEALTH_NOTE = 'Department of Health via GeoNB. Call ahead to confirm hours and services.';
 const HEALTH = [
@@ -172,16 +174,16 @@ const HEALTH = [
       row('Address', esc(a.Mailing_Ad || '')) + row('Phone', esc(a.Telephone_ || '')) +
       row('Beds', a.Number_of_ ? esc(a.Number_of_) : '') + row('Website', link(a.Website___)), HEALTH_NOTE),
     name: a => a.Name_E || a.Hospital_N },
-  { ids: [2], kind: 'After-hours clinic', color: '#ef6c00', glyph: 'cross', minZoom: 10,
+  { ids: [2], kind: 'After-hours clinic', color: '#ef6c00', glyph: 'cross', minZoom: 13,
     html: a => infoHtml(esc(a.USER_Clini), 'After-hours clinic',
       row('Address', esc([a.USER_Addre, a.USER_Commu].filter(v => !blank(v)).join(', '))), HEALTH_NOTE),
     name: a => a.USER_Clini },
-  { ids: [5], kind: 'Pharmacy', color: '#2e7d32', glyph: 'pharmacy', minZoom: 12,
+  { ids: [5], kind: 'Pharmacy', color: '#2e7d32', glyph: 'pharmacy', minZoom: 14,
     html: a => infoHtml(esc(a.Pharmacy_Name), 'Pharmacy',
       row('Address', esc([a.Street, a.City, a.Postal_Code].filter(v => !blank(v)).join(', '))) +
       row('Phone', esc(a.Phone_Number || '')) + row('Hours', esc(a.Pharmacy_Hours || '')), HEALTH_NOTE),
     name: a => a.Pharmacy_Name },
-  { ids: [4], kind: 'Nursing home', color: '#6a1b9a', glyph: 'heart', minZoom: 11,
+  { ids: [4], kind: 'Nursing home', color: '#6a1b9a', glyph: 'heart', minZoom: 14,
     html: a => infoHtml(esc(a.Name___Nom), 'Licensed nursing home',
       row('Address', esc([a.Addresse_A, a.Municipali, a.Postal_Cod].filter(v => !blank(v)).join(', ').replace(/\.,/g, ','))) +
       row('Phone', esc(a.Telephone_ || '')) + row('Beds', a.Number_of_ ? esc(a.Number_of_) : '') +
