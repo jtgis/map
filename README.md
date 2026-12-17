@@ -14,7 +14,7 @@ An interactive reference map of New Brunswick: roads, water, parks, Crown land, 
 - **Land and boundaries**: Crown land, wildlife refuges, national, provincial and city parks, counties and parishes.
 - **Property and terrain**: parcels, buildings and contours from GeoNB.
 - **Hiking trails** from Waymarked Trails.
-- **Coordinates and elevation**: click anywhere for latitude, longitude and ground elevation.
+- **Coordinates and elevation**: click anywhere for latitude and longitude, NB Stereographic (EPSG:2953) coordinates and ground elevation.
 - **Measure**: distance (metres to chains) and area (m² to acres).
 - **Go to**: jump to a latitude and longitude.
 - **Add data**: load your own GeoJSON, KML or GPX file.
@@ -62,7 +62,7 @@ live from GeoNB, NRCan and Esri services. A GitHub Action rebuilds the tiles on 
 - **[Leaflet 1.9.4](https://leafletjs.com/)**: the map.
 - **[Esri Leaflet 3.0.12](https://esri.github.io/esri-leaflet/)**: the live ArcGIS layers.
 - **[protomaps-leaflet 5.1.0](https://github.com/protomaps/protomaps-leaflet)**: draws the hosted vector tiles.
-- **[proj4 2.9.0](https://proj4js.org/)**: coordinate conversions for export.
+- **[proj4 2.9.0](https://proj4js.org/)**: converts coordinates to NB Stereographic (EPSG:2953).
 - **[html2canvas 1.4.1](https://html2canvas.hertzen.com/)**: PNG export, loaded only when you export.
 - **Vanilla JavaScript** loaded from unpkg with pinned versions.
 
