@@ -88,6 +88,28 @@ proj4.defs('EPSG:2953', '+proj=sterea +lat_0=46.5 +lon_0=-66.5 +k=0.999912 +x_0=
 /* ── Credits panel toggle ───────────────────────────────────────────────── */
 $('attr-btn').addEventListener('click', () => $('attr-panel').classList.toggle('open'));
 
+/**
+ * Toolbar icons: one line-icon style on a 24 px grid (2 px round strokes in
+ * currentColor, so CSS sets the colour and the active state turns them blue).
+ */
+const ICONS = {
+  locate: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/>' +
+          '<path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  coords: '<path d="M12 21.5s-6.5-6.1-6.5-11.5a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11.5-6.5 11.5z"/><circle cx="12" cy="10" r="2.3"/>',
+  measure: '<g transform="rotate(-45 12 12)"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/>' +
+           '<path d="M6 8v3M10 8v4.5M14 8v3M18 8v4.5"/></g>',
+  area: '<path d="M5.5 8 13 3.5l6 6-2.5 10h-10z" fill="currentColor" fill-opacity=".15"/>' +
+        '<g fill="currentColor" stroke="none"><circle cx="5.5" cy="8" r="2"/><circle cx="13" cy="3.5" r="2"/>' +
+        '<circle cx="19" cy="9.5" r="2"/><circle cx="16.5" cy="19.5" r="2"/><circle cx="6.5" cy="19.5" r="2"/></g>',
+  goto: '<path d="M3.5 10.5 20.5 3.5l-7 17-2.2-7.8z"/>',
+  adddata: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>' +
+           '<path d="M12 18v-6.5M9.25 14.25 12 11.5l2.75 2.75"/>',
+  draw: '<path d="M15.5 4.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/><path d="m13.5 6.5 3 3"/><path d="M13 21h8"/>',
+  export: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>'
+};
+const icon = name => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+  'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+
 /* ==========================================================================
    2. GPS "my location" button (toggle: follows your position while on)
    ========================================================================== */
@@ -112,7 +134,7 @@ const LocateControl = L.Control.extend({
     a.href = '#';
     a.title = 'My Location';
     a.setAttribute('role', 'button');
-    a.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2.5"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>';
+    a.innerHTML = icon('locate');
     gps.button = a;
     L.DomEvent.disableClickPropagation(container);
     L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); setGps(!gps.active); });
@@ -167,13 +189,13 @@ function closePanel(name) {
 }
 
 const TOOLBAR = [
-  { id: 'coords', title: 'Coordinates & Elevation', icon: '<path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5" fill="#fff" stroke="none"/>' },
-  { id: 'measure', title: 'Measure Distance', icon: '<path d="M3 21L21 3M8 21v-4M13 16v-4M18 11V7"/>' },
-  { id: 'area', title: 'Measure Area', icon: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 9h16M4 14h16M9 4v16M14 4v16" stroke-width="0.7" opacity="0.4"/>' },
-  { id: 'goto', title: 'Go to Coordinates', icon: '<path d="M21 3L3 10l7 3 3 7z"/>' },
-  { id: 'adddata', title: 'Add Data', icon: '<path d="M12 5v14M5 12h14"/>' },
-  { id: 'draw', title: 'Draw & Export GeoJSON', icon: '<path d="M12 19l7-7 3 3-7 7H12v-3zM18 12l-1.5-1.5M2 2l5 5M7 2l-5 5"/>' },
-  { id: 'export', title: 'Export Map', icon: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>' }
+  { id: 'coords', title: 'Coordinates & Elevation' },
+  { id: 'measure', title: 'Measure Distance' },
+  { id: 'area', title: 'Measure Area' },
+  { id: 'goto', title: 'Go to Coordinates' },
+  { id: 'adddata', title: 'Add Data (GeoJSON, KML, GPX)' },
+  { id: 'draw', title: 'Draw & Export GeoJSON' },
+  { id: 'export', title: 'Export Map (PNG / GeoTIFF)' }
 ];
 
 const ToolSidebar = L.Control.extend({
@@ -187,7 +209,7 @@ const ToolSidebar = L.Control.extend({
       a.id = 'tb-' + t.id;
       a.title = t.title;
       a.setAttribute('role', 'button');
-      a.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2">' + t.icon + '</svg>';
+      a.innerHTML = icon(t.id);
       L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); openPanel(t.id); });
     });
     return container;
