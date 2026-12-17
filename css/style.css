@@ -67,7 +67,10 @@ html, body {
   display: flex; align-items: center; justify-content: center;
   width: 30px; height: 30px;
 }
+.leaflet-bar a.tool-btn { color: #333; }
+.leaflet-bar a.tool-btn:hover { color: #000; }
 .leaflet-bar a.active { background: #d0e8ff !important; }
+.leaflet-bar a.tool-btn.active { color: #0b5cad; }
 
 /* ── 4. Tool panels ─────────────────────────────────────────────────────── */
 /* Panels are positioned next to their toolbar button by openPanel() in tools.js. */
