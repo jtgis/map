@@ -69,8 +69,16 @@ const PANES = {
   contoursP: 203,
   vectorP: 245,       // every vector layer's features (js/vector.js): parks,
                       // crown land, water, boundaries, railway, roads
+  themesP: 247,       // see-through theme polygons (js/overlays.js): floods,
+                      // wetlands, wellfields, boundaries
   parcelsP: 250, trailsP: 252, buildingsP: 255,
+  liveLinesP: 257,    // 511 road conditions and event lines (js/live.js)
+  pointsP: 258,       // server-drawn point layers (js/overlays.js)
+  addressP: 259,      // civic address numbers
+  radarP: 262,        // weather radar
   labelsP: 300        // every vector-layer label (js/vector.js), above all map layers
+  // Markers (schools, health, 511) use Leaflet's own markerPane (600), and
+  // popups popupPane (700).
 };
 Object.entries(PANES).forEach(([name, z]) => {
   map.createPane(name).style.zIndex = z;
@@ -93,9 +101,40 @@ function sfs(color, outline, style) {
 function sls(color, width, style) {
   return { type: 'esriSLS', style: style || 'esriSLSSolid', color, width };
 }
+/** Simple marker symbol (points). */
+function sms(color, size, outline, style) {
+  const s = { type: 'esriSMS', style: style || 'esriSMSCircle', color, size };
+  if (outline) s.outline = outline;
+  return s;
+}
 /** Simple renderer: one symbol for every feature. */
 function simple(symbol) {
   return { type: 'simple', symbol };
+}
+/**
+ * Unique-value renderer: a symbol per value of `field`.
+ * @param {Array<[string, object]>} classes  [value, symbol] pairs
+ */
+function uniqueValues(field, classes, defaultSymbol) {
+  const r = { type: 'uniqueValue', field1: field,
+    uniqueValueInfos: classes.map(([value, symbol]) => ({ value, label: value, symbol })) };
+  if (defaultSymbol) r.defaultSymbol = defaultSymbol;
+  return r;
+}
+/**
+ * Server-drawn labels for one sublayer (drawingInfo.labelingInfo).
+ * @param {string} field      attribute to show, e.g. 'CIVIC_NUM'
+ * @param {object} [o]        { size, color, placement, halo, bold, italic }
+ */
+function textLabels(field, o = {}) {
+  return [{
+    labelExpression: `[${field}]`, useCodedValues: false,
+    labelPlacement: o.placement || 'esriServerPolygonPlacementAlwaysHorizontal',
+    symbol: { type: 'esriTS', color: o.color || [60, 60, 60, 255],
+      haloSize: o.halo == null ? 1.5 : o.halo, haloColor: [255, 255, 255, 220],
+      font: { family: 'Arial', size: o.size || 8,
+        weight: o.bold ? 'bold' : 'normal', style: o.italic ? 'italic' : 'normal' } }
+  }];
 }
 /**
  * One entry of a `dynamicLayers` array.
@@ -105,6 +144,7 @@ function simple(symbol) {
  * @param {number} [opts.id]         unique id inside this request; defaults to sourceId.
  *                                   Needed when the same sublayer is drawn twice.
  * @param {string} [opts.def]        definitionExpression (SQL filter)
+ * @param {Array}  [opts.labels]     labelingInfo (textLabels())
  */
 function dl(sourceId, renderer, opts = {}) {
   const d = {
@@ -113,6 +153,7 @@ function dl(sourceId, renderer, opts = {}) {
     drawingInfo: { renderer }
   };
   if (opts.def) d.definitionExpression = opts.def;
+  if (opts.labels) Object.assign(d.drawingInfo, { showLabels: true, labelingInfo: opts.labels });
   return d;
 }
 
@@ -133,12 +174,25 @@ function exportMode(dynamicLayers) {
  * passed through unchanged).
  */
 function styledMapLayer(url, dynamicLayers, options) {
-  const layer = L.esri.dynamicMapLayer(Object.assign({
+  return httpsImages(L.esri.dynamicMapLayer(Object.assign({
     url, dynamicLayers: JSON.stringify(dynamicLayers), f: exportMode(dynamicLayers), format: 'png32'
-  }, options));
-  // In f=json mode GeoNB answers with an http:// image link, which is mixed
-  // content on the https site. Load it over https instead. (_renderImage is
-  // esri-leaflet's internal hook that displays the exported image.)
+  }, options)));
+}
+
+/**
+ * An ArcGIS dynamic map layer drawn with the service's own styling.
+ * @param {number[]} layers  sublayer ids to show
+ */
+function serviceMapLayer(url, layers, options) {
+  return httpsImages(L.esri.dynamicMapLayer(Object.assign({ url, layers, f: 'image', format: 'png32' }, options)));
+}
+
+/**
+ * In f=json mode GeoNB answers with an http:// image link, which is mixed
+ * content on the https site. Load it over https instead. (_renderImage is
+ * esri-leaflet's internal hook that displays the exported image.)
+ */
+function httpsImages(layer) {
   const renderImage = layer._renderImage;
   layer._renderImage = function (src, ...rest) {
     return renderImage.call(this, typeof src === 'string' ? src.replace(/^http:\/\//, 'https://') : src, ...rest);
@@ -332,54 +386,3 @@ const buildings = styledMapLayer(GEONB + 'GeoNB_SNB_Buildings/MapServer', [
   dl(0, simple(sfs([160, 110, 70, 100], sls([130, 85, 50, 160], 0.4))))
 ], { pane: 'buildingsP', minZoom: 16, format: 'png24' }).addTo(map);
 
-/* ==========================================================================
-   LAYER CONTROL + LEGEND
-   Each entry: [label, layer, legend]. The legend swatch is part of the label
-   HTML, so it survives the control re-rendering (no observers needed).
-   legend: { swatch: fill, border } | { line: colour, style: 'dashed'|'thin' } | { text: true }
-   ========================================================================== */
-const OVERLAYS = [
-  ['Esri Imagery',     imagery,       { swatch: '#667', border: '#444' }],
-  ['Hillshade',        hillshade,     { swatch: '#c8c0b8', border: '#999' }],
-  ['Land Cover',       landCover,     { swatch: '#8db360', border: '#6a9a40' }],
-  ['Hydrography',      hydro,         { swatch: '#78a5cd', border: '#5a8ab8' }],
-  ['Crown Land',       crownLand,     { swatch: '#8cbe6e', border: '#6a9a4e' }],
-  ['Wildlife Refuges', wildlife,      { swatch: '#4c7300', border: '#385a00' }],
-  ['National Parks',   nationalParks, { swatch: '#385a00', border: '#284600' }],
-  ['Provincial Parks', parks,         { swatch: '#4c7300', border: '#385a00' }],
-  ['City Parks',       cityParks,     { swatch: '#90c75e', border: '#64a03c' }],
-  ['Counties',         counties,      { line: '#64412d' }],
-  ['Parishes',         parishes,      { line: '#826450', style: 'dashed' }],
-  ['Contours',         contours,      { line: '#a57d4b' }],
-  ['Railway',          railway,       { line: '#323232' }],
-  ['Road Casing',      roadCasing,    { line: '#b2b2b2' }],
-  ['Roads',            roads,         { line: '#e64c00' }],
-  ['Parcels (click for property info)', parcels, { line: '#b2b2b2', style: 'thin' }],
-  ['Buildings',        buildings,     { swatch: '#a06e46', border: '#825532' }],
-  ['Hiking Trails',    hikingTrails,  { line: '#e63946', style: 'dashed' }],
-  ['Place Names',      placeNames,    { text: true }]
-];
-
-/** Build "<swatch> Name" HTML for the layer control. */
-function legendLabel(name, legend) {
-  let swatch = '';
-  if (legend.swatch) {
-    swatch = `<span class="legend-swatch" style="background:${legend.swatch};border-color:${legend.border}"></span>`;
-  } else if (legend.line) {
-    const bg = legend.style === 'dashed'
-      ? `repeating-linear-gradient(90deg,${legend.line} 0 4px,transparent 4px 7px)`
-      : legend.line;
-    swatch = `<span class="legend-line${legend.style === 'thin' ? ' thin' : ''}" style="background:${bg}"></span>`;
-  } else if (legend.text) {
-    swatch = '<span class="legend-text">Aa</span>';
-  }
-  return swatch + name;
-}
-
-L.control.layers(
-  null,
-  Object.fromEntries(OVERLAYS.map(([name, layer, legend]) => [legendLabel(name, legend), layer])),
-  { collapsed: true }
-).addTo(map);
-
-L.control.scale({ imperial: true, metric: true }).addTo(map);

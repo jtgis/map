@@ -9,9 +9,12 @@
     js/roads.js       roads, drawn in the browser from data/roads.pmtiles
     js/hosted.js      hydrography, parks, boundaries, railway, place names,
                       drawn in the browser from data/base.pmtiles + hydro.pmtiles
-    js/layers.js      map setup, every data layer, the layer control + legend
+    js/layers.js      map setup, base data layers, style helpers
+    js/overlays.js    GeoNB community, hazard and boundary overlays; marker helpers
+    js/live.js        511 road information (via fire.nbapps.ca) and weather radar
+    js/control.js     the grouped layer control + legend
     js/tools.js       toolbar and tools (coordinates, measure, go-to, add data, draw, GPS)
-    js/property.js    property information popup when a parcel is clicked
+    js/info.js        click popups: property information and the overlays above
     js/export.js      PNG / GeoTIFF export (html2canvas is loaded only when used)
     fonts/            Source Sans 3 + Source Serif 4 (SIL OFL), used for map labels
     data/nb-outline.geojson  simplified provincial outline used to clip Land Cover
@@ -52,8 +55,11 @@
   <script defer src="js/roads.js"></script>
   <script defer src="js/hosted.js"></script>
   <script defer src="js/layers.js"></script>
+  <script defer src="js/overlays.js"></script>
+  <script defer src="js/live.js"></script>
+  <script defer src="js/control.js"></script>
   <script defer src="js/tools.js"></script>
-  <script defer src="js/property.js"></script>
+  <script defer src="js/info.js"></script>
   <script defer src="js/export.js"></script>
 </head>
 <body>
@@ -154,7 +160,7 @@
   </div>
 
   <!-- ================================================================
-       CREDITS  (keep in sync with the layers defined in js/layers.js)
+       CREDITS  (keep in sync with js/layers.js, js/overlays.js, js/live.js)
        ================================================================ -->
   <button id="attr-btn" title="Credits">i</button>
   <div id="attr-panel">
@@ -174,7 +180,17 @@
     Roads (NBRN) &mdash; GeoNB<br>
     Parcels &mdash; GeoNB / SNB<br>
     Property Assessment &mdash; Service New Brunswick (GeoNB)<br>
+    Civic Addresses &mdash; GeoNB / Public Safety<br>
     Buildings &mdash; GeoNB / SNB<br>
+    Schools &mdash; GeoNB / Education and Early Childhood Development<br>
+    Hospitals, Clinics &amp; Pharmacies &mdash; GeoNB / Health<br>
+    Flood Hazard &amp; Historical Floods, Wetlands, Wellfields, Contaminated Sites, Water Quality &mdash; GeoNB / Environment and Local Government<br>
+    Coastal Erosion &mdash; GeoNB / Natural Resources and Energy Development<br>
+    Local Governments &mdash; GeoNB / Environment and Local Government<br>
+    Electoral Districts &mdash; GeoNB / Elections NB<br>
+    First Nations Lands &mdash; GeoNB / NRCan<br>
+    Road Events, Conditions, Cameras &amp; Ferries &mdash; <a href="https://511.gnb.ca">New Brunswick 511</a>, via <a href="https://fire.nbapps.ca">fire.nbapps.ca</a><br>
+    Weather Radar &mdash; <a href="https://eccc-msc.github.io/open-data/">Environment and Climate Change Canada (MSC GeoMet)</a><br>
     Place Names &mdash; GeoNB / NRCan<br>
     Elevation (DEM) &mdash; GeoNB<br>
     Hiking Trails &mdash; <a href="https://waymarkedtrails.org">Waymarked Trails</a> / &copy; OpenStreetMap contributors<br>
