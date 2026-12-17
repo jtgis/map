@@ -41,12 +41,15 @@
      intermittently answer 400.
    * Roads, hydrography, parks, boundaries, railway and place names are
      vector tiles from this site, drawn in the browser (roads.js, hosted.js).
-   * Land Cover is clipped with a small static outline (data/nb-outline.geojson,
-     ~120 KB) instead of downloading 13.5 MB of county polygons on every visit;
-     the outline loads only when Land Cover is shown.
+   * Esri imagery is always the background around New Brunswick. A small
+     static outline (data/nb-outline.geojson, ~120 KB) covers it inside NB
+     (unless Esri Imagery is on) and clips Land Cover.
    ========================================================================== */
 
 /* ── Map ─────────────────────────────────────────────────────────────────── */
+/** Plain map colour inside New Brunswick (same as #map's background in style.css). */
+const MAP_BACKGROUND = '#f0f0f0';
+
 const map = L.map('map', {
   center: [46.5, -66.5],          // centre of New Brunswick
   zoom: 8,
@@ -60,8 +63,9 @@ const NB_BOUNDS = L.latLngBounds([44.5, -69.2], [48.1, -63.7]);
 
 /* ── Panes: draw order (higher z-index = drawn on top) ───────────────────── */
 const PANES = {
-  imageryP: 199,
-  hillshadeP: 200, landcoverP: 201, lcMaskP: 202,
+  imageryP: 198,
+  nbFillP: 199,       // covers the imagery inside NB (unless Esri Imagery is on)
+  hillshadeP: 200, landcoverP: 201,
   contoursP: 203,
   vectorP: 245,       // every vector layer's features (js/vector.js): parks,
                       // crown land, water, boundaries, railway, roads
@@ -150,13 +154,111 @@ const ERD = 'https://gis-erd-der.gnb.ca/server/rest/services/';
    LAYERS  (bottom → top)
    ========================================================================== */
 
-/* ── Esri World Imagery (off by default) ────────────────────────────────────
+/* ── New Brunswick outline ──────────────────────────────────────────────────
+   A simplified provincial outline (data/nb-outline.geojson, ~120 KB) marks
+   where the map's own layers end: it covers the imagery inside NB and clips
+   Land Cover. Rings are [lat, lng] for Leaflet. */
+const nbOutline = fetch('data/nb-outline.geojson')
+  .then(r => r.json())
+  .then(f => f.geometry.coordinates.map(poly => poly.map(ring => ring.map(([x, y]) => [y, x]))));
+nbOutline.catch(err => console.error('NB outline failed to load:', err));
+
+/* ── Esri World Imagery ─────────────────────────────────────────────────────
+   Always on, as the background around New Brunswick. Inside NB a plain fill
+   in the map's background colour covers it, unless "Esri Imagery" is on in
+   the layer control: that toggle (`imagery`) just removes the fill, so the
+   imagery shows in NB at the bottom of the layer stack as before.
    Plain XYZ tiles: avoids the deprecated L.esri.basemapLayer, its console
    warning and its extra attribution metadata request. */
-const imagery = L.tileLayer(
+const imageryTiles = L.tileLayer(
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   { pane: 'imageryP', maxZoom: 19, maxNativeZoom: 19 }
 );
+const nbFill = L.layerGroup().addTo(map);
+nbOutline.then(rings => {
+  nbFill.addLayer(L.polygon(rings, {
+    pane: 'nbFillP', renderer: L.svg({ pane: 'nbFillP', padding: 1 }),   // padding: stays covered while dragging
+    fillColor: MAP_BACKGROUND, fillOpacity: 1, stroke: false, interactive: false
+  }));
+}).finally(() => imageryTiles.addTo(map));   // only once NB is covered, so it doesn't flash
+const imagery = L.layerGroup();               // the layer-control toggle (off by default)
+imagery.on('add', () => map.removeLayer(nbFill));
+imagery.on('remove', () => map.addLayer(nbFill));
+
+/**
+ * A server-rendered image of the current view, clipped to New Brunswick.
+ * Drawn as an SVG <image> inside Leaflet's SVG renderer, with the NB outline
+ * as its clip path, so it pans and zooms with the map and needs no mask
+ * (a mask would also hide the imagery around the province).
+ * @param {function} urlFor  (bbox in EPSG:3857 [xmin, ymin, xmax, ymax],
+ *                           width, height) → image URL
+ * @param {object} options   { pane, opacity }
+ */
+const ClippedImageLayer = L.Layer.extend({
+  initialize(urlFor, options) {
+    this._urlFor = urlFor;
+    L.setOptions(this, options);
+    this._images = [];
+  },
+  onAdd(map) {
+    nbOutline.then(rings => {
+      if (this._map !== map) return;          // removed before the outline loaded
+      if (!this._renderer) this._renderer = L.svg({ pane: this.options.pane, padding: 0.5 });
+      // the outline as an invisible path, used by a <clipPath> in the same SVG
+      this._clip = L.polygon(rings, { renderer: this._renderer, stroke: false, fill: false, interactive: false });
+      map.addLayer(this._clip);
+      const svg = this._renderer._container, ns = 'http://www.w3.org/2000/svg';
+      this._clipId = 'clip-' + L.stamp(this);
+      this._clip._path.id = this._clipId + '-path';
+      if (!svg.querySelector('#' + this._clipId)) {
+        const defs = document.createElementNS(ns, 'defs'), clip = document.createElementNS(ns, 'clipPath');
+        const use = document.createElementNS(ns, 'use');
+        clip.id = this._clipId;
+        use.setAttribute('href', '#' + this._clipId + '-path');
+        clip.appendChild(use); defs.appendChild(clip); svg.insertBefore(defs, svg.firstChild);
+      }
+      this._renderer.on('update', this._position, this);   // after Leaflet re-projects on zoom
+      this._request();
+    });
+  },
+  onRemove(map) {
+    if (this._clip) map.removeLayer(this._clip);
+    if (this._renderer) this._renderer.off('update', this._position, this);
+    this._images.forEach(img => img.el.remove());
+    this._images = [];
+  },
+  getEvents() { return { moveend: this._request }; },
+
+  /** URL of the image for a bbox (EPSG:3857) and size in pixels; also used by export.js. */
+  imageUrl(bbox, w, h) { return this._urlFor(bbox, w, h); },
+
+  /** Ask for an image of the current view; it replaces the old one once loaded. */
+  _request() {
+    if (!this._clip) return;
+    const map = this._map, size = map.getSize(), bounds = map.getBounds();
+    const sw = map.options.crs.project(bounds.getSouthWest()), ne = map.options.crs.project(bounds.getNorthEast());
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+    const img = { el, bounds };
+    el.setAttribute('preserveAspectRatio', 'none');
+    el.setAttribute('opacity', this.options.opacity == null ? 1 : this.options.opacity);
+    el.setAttribute('clip-path', `url(#${this._clipId})`);
+    el.addEventListener('load', () => {
+      if (!this._images.includes(img)) return;
+      this._images = this._images.filter(i => i === img || (i.el.remove(), false));
+    });
+    el.setAttribute('href', this.imageUrl([sw.x, sw.y, ne.x, ne.y], size.x, size.y));
+    this._images.push(img);
+    this._place(img);
+    this._renderer._rootGroup.appendChild(el);
+  },
+  _place(img) {
+    const nw = this._map.latLngToLayerPoint(img.bounds.getNorthWest());
+    const se = this._map.latLngToLayerPoint(img.bounds.getSouthEast());
+    img.el.setAttribute('x', nw.x); img.el.setAttribute('y', nw.y);
+    img.el.setAttribute('width', se.x - nw.x); img.el.setAttribute('height', se.y - nw.y);
+  },
+  _position() { this._images.forEach(img => this._place(img)); }
+});
 
 /* ── LiDAR hillshade (GNB ERD ImageServer) ──────────────────────────────── */
 const hillshade = L.esri.imageMapLayer({
@@ -165,32 +267,13 @@ const hillshade = L.esri.imageMapLayer({
 }).addTo(map);
 
 /* ── Land cover (NRCan, 2010) clipped to New Brunswick ──────────────────────
-   NRCan's layer covers all of Canada, so a "world minus NB" polygon in the
-   same colour as the map background is drawn over it. The outline is a
-   static file, fetched the first time Land Cover is turned on. Both pieces
-   live in one layer group so the layer control toggles them together. */
-const landCoverImage = L.esri.dynamicMapLayer({
-  url: 'https://geoappext.nrcan.gc.ca/arcgis/rest/services/FGP/LandCover_EN/MapServer',
-  layers: [0], opacity: 0.15, pane: 'landcoverP', format: 'png32', f: 'image'
-});
-const landCover = L.layerGroup([landCoverImage]);
-let landCoverMaskRequested = false;
-landCover.on('add', () => {
-  if (landCoverMaskRequested) return;
-  landCoverMaskRequested = true;
-  fetch('data/nb-outline.geojson')
-    .then(r => r.json())
-    .then(feature => {
-      // Outer ring = the whole world; each NB polygon becomes a hole in it.
-      const world = [[-90, -180], [-90, 180], [90, 180], [90, -180]];
-      const holes = feature.geometry.coordinates.map(poly => poly[0].map(([x, y]) => [y, x]));
-      landCover.addLayer(L.polygon([world, ...holes], {
-        pane: 'lcMaskP', fillColor: '#f0f0f0', fillOpacity: 1,
-        stroke: false, interactive: false
-      }));
-    })
-    .catch(err => console.error('Land cover mask failed to load:', err));
-});
+   NRCan's layer covers all of Canada; it is drawn clipped to the NB outline
+   (ClippedImageLayer above). */
+const LAND_COVER = 'https://geoappext.nrcan.gc.ca/arcgis/rest/services/FGP/LandCover_EN/MapServer';
+const landCover = new ClippedImageLayer((bbox, w, h) => LAND_COVER + '/export?' + new URLSearchParams({
+  bbox: bbox.join(','), bboxSR: 3857, imageSR: 3857, size: w + ',' + h, dpi: 96,
+  format: 'png32', transparent: true, layers: 'show:0', f: 'image'
+}), { pane: 'landcoverP', opacity: 0.15 });
 landCover.addTo(map);
 
 /* ── Layers hosted as vector tiles on this site ─────────────────────────────

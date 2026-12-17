@@ -57,7 +57,7 @@ html, body {
 }
 #map {
   position: absolute; inset: 0;
-  background: #f0f0f0;          /* same colour as the land-cover clip mask */
+  background: #f0f0f0;          /* = MAP_BACKGROUND in layers.js (fill over the imagery in NB) */
   font-family: var(--font);
 }
 
