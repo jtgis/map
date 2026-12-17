@@ -20,8 +20,8 @@
    are in CSS pixels (the old ArcGIS widths were points: px = pt × 4/3).
 
    Depends on: Leaflet, protomaps-leaflet (global `protomapsL`), labels.js
-               (label(), vectorLayer()).
-   Provides:   createRoadLayers(options) → { roads, casing }
+               (label()), vector.js (vectorLayer(), redrawVectors()).
+   Provides:   createRoadLayers() → { roads, casing }
    ========================================================================== */
 
 const ROADS_PMTILES = 'data/roads.pmtiles';
@@ -174,26 +174,25 @@ function roadLabelRules() {
 }
 
 /**
- * Create the roads layer and a "Road Casing" toggle for the layer control.
- * The casing is drawn by the roads layer itself (no second download); the
- * toggle is an empty layer group whose add/remove redraws the roads.
+ * Declare the roads layer and a "Road Casing" toggle for the layer control.
+ * The casing is drawn with the roads (no second download); the toggle is an
+ * empty layer group whose add/remove redraws the vector features.
  */
-function createRoadLayers(options) {
+function createRoadLayers() {
   let casingOn = true;
   const source = {
     url: ROADS_PMTILES,
     maxDataZoom: 14            // tiles are built to tile zoom 14 (map zoom 15); deeper zooms scale them up
   };
-  // shields and street names are drawn by the shared label layer (labels.js),
-  // from the same tiles as the roads
-  const roads = vectorLayer(Object.assign({}, source, {
+  // drawn with every other vector layer (vector.js)
+  const roads = vectorLayer({
     attribution: '© Government of New Brunswick',
     paintRules: roadPaintRules(() => casingOn),
     labelRules: roadLabelRules()
-  }, options), protomapsL.sourcesToViews(source), 'roads');
+  }, protomapsL.sourcesToViews(source), 'roads');
 
   const casing = L.layerGroup();
-  casing.on('add', () => { casingOn = true; roads.redraw(); });
-  casing.on('remove', () => { casingOn = false; roads.redraw(); });
+  casing.on('add', () => { casingOn = true; redrawVectors(); });
+  casing.on('remove', () => { casingOn = false; redrawVectors(); });
   return { roads, casing };
 }

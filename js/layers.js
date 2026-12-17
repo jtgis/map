@@ -62,13 +62,11 @@ const NB_BOUNDS = L.latLngBounds([44.5, -69.2], [48.1, -63.7]);
 const PANES = {
   imageryP: 199,
   hillshadeP: 200, landcoverP: 201, lcMaskP: 202,
-  crownlandP: 203, wildlifeP: 204, natparksP: 205,
-  parksP: 206, localparksP: 207,
-  hydroP: 210,
-  countiesP: 230, contoursP: 235, railwayP: 238,
-  roadsP: 245,
+  contoursP: 203,
+  vectorP: 245,       // every vector layer's features (js/vector.js): parks,
+                      // crown land, water, boundaries, railway, roads
   parcelsP: 250, trailsP: 252, buildingsP: 255,
-  labelsP: 300        // every label (js/labels.js), above all map layers
+  labelsP: 300        // every vector-layer label (js/vector.js), above all map layers
 };
 Object.entries(PANES).forEach(([name, z]) => {
   map.createPane(name).style.zIndex = z;
@@ -202,11 +200,12 @@ landCover.addTo(map);
 const {
   hydro, crownLand, wildlife, nationalParks, provincialParks: parks, cityParks,
   counties, parishes, railway, placeNames
-} = createHostedLayers(name => ({ pane: name }));
+} = createHostedLayers();
 [hydro, crownLand, wildlife, nationalParks, parks, cityParks, counties, parishes, railway, placeNames]
   .forEach(layer => layer.addTo(map));
 
 /* ── Contours (z14+, off by default: turn on in the layer control) ──────────
+   Drawn under the vector layers (all vector features share one pane).
    Sublayer 0 = 50 m contours (heavier), 1 = 10 m contours (finer).
    Server scale ranges: 0 → 1:150,000–1:50,000, 1 → below 1:50,000, so at
    the zooms where this layer is on (z14+) the server only draws the 10 m set. */
@@ -219,17 +218,19 @@ const contours = styledMapLayer(GEONB + 'GeoNB_SNB_Contours/MapServer', [
    Drawn in the browser from pre-built vector tiles hosted on this site
    (data/roads.pmtiles) — see js/roads.js. "Road Casing" is drawn by the
    same layer; its layer-control entry just switches it on and off. */
-const { roads, casing: roadCasing } = createRoadLayers({ pane: 'roadsP' });
+const { roads, casing: roadCasing } = createRoadLayers();
 roads.addTo(map);
 roadCasing.addTo(map);
 
-/* ── Labels ─────────────────────────────────────────────────────────────────
-   Every label of the vector layers above is drawn by one layer on top of
-   the map (js/labels.js). Placement priority: place names, then route
-   shields and street names, county, water, parish and station names.
+/* ── Drawing the vector layers ──────────────────────────────────────────────
+   The hosted layers and roads above are drawn together by two layers
+   (js/vector.js): one for every feature, bottom → top in this order, and one
+   for every label, above all map layers, placed in this priority order.
    Labels are drawn on canvas, which can't wait for web fonts: once the
    label fonts (fonts/) have loaded, they are laid out again. */
-createLabelLayer(map, [placeNames, roads, counties, hydro, parishes, railway]);
+createVectorLayers(map,
+  [crownLand, wildlife, nationalParks, parks, cityParks, hydro, counties, parishes, railway, roads],
+  [placeNames, roads, counties, hydro, parishes, railway]);
 loadMapFonts();
 
 /* ── Parcels (z15+) ─────────────────────────────────────────────────────── */
