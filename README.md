@@ -39,7 +39,8 @@ An interactive reference map of New Brunswick: roads, water, parks, Crown land, 
 | Contours | `geonb.snb.ca` GeoNB_SNB_Contours | MapServer (styled, off by default) |
 | Railway | `geonb.snb.ca` GeoNB_SNB_NRWN | Hosted copy: `base.pmtiles` |
 | Road Casing, Roads | `geonb.snb.ca` GeoNB_Basemap_NBRN | Hosted copy: `roads.pmtiles` |
-| Parcels | `geonb.snb.ca` GeoNB_SNB_Parcels | MapServer (styled) |
+| Parcels | `geonb.snb.ca` GeoNB_SNB_Parcels | MapServer (styled); queried on click for PID, lot area, county |
+| Property assessment | `geonb.snb.ca` GeoNB_SNB_Pan | queried on click for the property popup |
 | Buildings | `geonb.snb.ca` GeoNB_SNB_Buildings | MapServer (styled) |
 | Place Names | `geonb.snb.ca` GeoNB_NRCan_PlaceNames | Hosted copy: `base.pmtiles` |
 | Hiking Trails | `tile.waymarkedtrails.org` hiking | XYZ tiles |
@@ -74,6 +75,7 @@ live from GeoNB, NRCan and Esri services. A GitHub Action rebuilds the tiles on 
 | `css/style.css` | All styling. |
 | `js/layers.js` | Map setup, every data layer, the styling of the server-rendered ones, layer control and legend. |
 | `js/labels.js` | Label typography (fonts, colours, conventions), shared by the road and hosted layers. |
+| `js/property.js` | Property information popup: with Parcels on, clicking a parcel shows its Service New Brunswick assessment (address, assessed value, tax levy, last sale, PAN) and PID, lot area and county, queried from GeoNB at the click point. |
 | `js/vector.js` | Draws all the vector-tile layers (roads and hosted layers) together: one canvas for features and one for labels per map tile, with a stand-in layer per map layer for the layer control. |
 | `fonts/` | Self-hosted label fonts: Source Sans 3 and Source Serif 4 (SIL Open Font License, see `fonts/LICENSE.md`). |
 | `js/roads.js` | Roads: vector-tile layer drawn in the browser from `data/roads.pmtiles`, with its styles, shields and street labels. |

@@ -316,7 +316,8 @@ createVectorLayers(map,
   [placeNames, roads, counties, hydro, parishes, railway]);
 loadMapFonts();
 
-/* ── Parcels (z15+) ─────────────────────────────────────────────────────── */
+/* ── Parcels (z15+) ─────────────────────────────────────────────────────────
+   Click a parcel for its property assessment information (js/property.js). */
 const parcels = styledMapLayer(GEONB + 'GeoNB_SNB_Parcels/MapServer', [
   dl(0, simple(sfs([0, 0, 0, 0], sls([178, 178, 178, 255], 0.5))))
 ], { pane: 'parcelsP', minZoom: 15 }).addTo(map);
@@ -353,7 +354,7 @@ const OVERLAYS = [
   ['Railway',          railway,       { line: '#323232' }],
   ['Road Casing',      roadCasing,    { line: '#b2b2b2' }],
   ['Roads',            roads,         { line: '#e64c00' }],
-  ['Parcels',          parcels,       { line: '#b2b2b2', style: 'thin' }],
+  ['Parcels (click for property info)', parcels, { line: '#b2b2b2', style: 'thin' }],
   ['Buildings',        buildings,     { swatch: '#a06e46', border: '#825532' }],
   ['Hiking Trails',    hikingTrails,  { line: '#e63946', style: 'dashed' }],
   ['Place Names',      placeNames,    { text: true }]

@@ -11,6 +11,7 @@
                       drawn in the browser from data/base.pmtiles + hydro.pmtiles
     js/layers.js      map setup, every data layer, the layer control + legend
     js/tools.js       toolbar and tools (coordinates, measure, go-to, add data, draw, GPS)
+    js/property.js    property information popup when a parcel is clicked
     js/export.js      PNG / GeoTIFF export (html2canvas is loaded only when used)
     fonts/            Source Sans 3 + Source Serif 4 (SIL OFL), used for map labels
     data/nb-outline.geojson  simplified provincial outline used to clip Land Cover
@@ -52,6 +53,7 @@
   <script defer src="js/hosted.js"></script>
   <script defer src="js/layers.js"></script>
   <script defer src="js/tools.js"></script>
+  <script defer src="js/property.js"></script>
   <script defer src="js/export.js"></script>
 </head>
 <body>
@@ -171,6 +173,7 @@
     Railway (NRWN) &mdash; GeoNB / SNB<br>
     Roads (NBRN) &mdash; GeoNB<br>
     Parcels &mdash; GeoNB / SNB<br>
+    Property Assessment &mdash; Service New Brunswick (GeoNB)<br>
     Buildings &mdash; GeoNB / SNB<br>
     Place Names &mdash; GeoNB / NRCan<br>
     Elevation (DEM) &mdash; GeoNB<br>
