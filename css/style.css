@@ -5,7 +5,7 @@
      0. Map label fonts (self-hosted, see fonts/LICENSE.md)
      1. Design tokens, page, wordmark, Leaflet chrome
      2. Credits button / panel (bottom-right "i")
-     3. Leaflet toolbar buttons
+     3. Toolbar icon size + active tool
      4. Tool panels (shared look for every tool)
      5. Legend swatches shown inside the layer control
    ========================================================================== */
@@ -76,23 +76,47 @@ html, body {
   .map-logo .logo-icon { width: 22px; height: 22px; }
 }
 
-/* Leaflet chrome: leave room for the wordmark, then frosted panels */
-.leaflet-top.leaflet-left, .leaflet-top.leaflet-right { top: 70px; }
+/* Leaflet chrome: the same layout as the fire and flood maps. The left
+   controls sit 80 px down and 20 px in, as a column of separate round
+   buttons. They are white with dark icons (fire and flood use clear glass
+   with white icons, which would vanish on this map's pale hillshade). */
+.leaflet-top.leaflet-left  { top: 80px; left: 10px; }   /* + Leaflet's 10 px margin = 20 px */
+.leaflet-top.leaflet-right { top: 80px; right: 10px; }
 @media (max-width: 640px) {
-  .leaflet-top.leaflet-left, .leaflet-top.leaflet-right { top: 50px; }
+  .leaflet-top.leaflet-left  { top: 60px; left: 5px; }
+  .leaflet-top.leaflet-right { top: 60px; right: 5px; }
 }
 .leaflet-container a { color: var(--link); }
-.leaflet-bar {
-  border: 1px solid var(--border) !important; border-radius: var(--radius-sm) !important;
-  box-shadow: var(--shadow-soft) !important; overflow: hidden;
-  background: var(--panel); backdrop-filter: blur(20px);
+
+/* Each .leaflet-bar (zoom, GPS, tools) becomes a gap-separated column */
+.leaflet-left .leaflet-bar {
+  display: flex; flex-direction: column; gap: 8px;
+  border: none !important; background: none; box-shadow: none !important;
 }
-.leaflet-bar a, .leaflet-bar a:hover {
-  background: transparent; color: var(--text); border-bottom-color: var(--border);
+.leaflet-left .leaflet-control { margin-top: 8px; }
+.leaflet-left .leaflet-control:first-child { margin-top: 0; }
+.leaflet-left .leaflet-bar a,
+.leaflet-left .leaflet-bar a:first-child,
+.leaflet-left .leaflet-bar a:last-child {
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); font-size: 18px; line-height: 1;
+  box-shadow: 0 2px 10px rgba(2,8,20,.10);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
 }
-.leaflet-bar a:hover { background: rgba(255,255,255,.6); }
-.leaflet-bar a:first-child, .leaflet-bar a:last-child { border-radius: 0; }
-.leaflet-bar a:focus-visible { outline: none; box-shadow: inset var(--focus); }
+.leaflet-left .leaflet-bar a:hover {
+  background: var(--panel-strong); transform: translateY(-1px);
+  box-shadow: 0 4px 15px rgba(2,8,20,.14);
+}
+.leaflet-left .leaflet-bar a:active { transform: translateY(0); }
+.leaflet-left .leaflet-bar a:focus-visible { outline: none; box-shadow: var(--focus); }
+.leaflet-left .leaflet-bar a.leaflet-disabled { color: #b6bcc6; background: var(--panel); transform: none; }
+@media (max-width: 640px) {
+  .leaflet-left .leaflet-bar a,
+  .leaflet-left .leaflet-bar a:first-child,
+  .leaflet-left .leaflet-bar a:last-child { width: 48px; height: 48px; }
+}
 
 .leaflet-control-layers {
   background: var(--glass); border: 1px solid var(--glass-border) !important;
@@ -101,7 +125,9 @@ html, body {
   backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
   font: 13px/1.45 var(--font); color: var(--text);
 }
-.leaflet-control-layers-toggle { width: 40px; height: 40px; border-radius: 16px; }
+.leaflet-control-layers-toggle { width: 44px; height: 44px; border-radius: 50%; }
+.leaflet-control-layers:not(.leaflet-control-layers-expanded) { border-radius: 50% !important; background: var(--panel); border-color: var(--border) !important; }
+.leaflet-control-layers-toggle { background-size: 22px 22px; }
 .leaflet-control-layers-expanded { padding: 10px 14px; }
 .leaflet-control-layers-separator { border-top-color: rgba(0,0,0,.08); }
 
@@ -137,13 +163,13 @@ html, body {
 #attr-panel .attr-more { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--muted); }
 
 /* ── 3. Leaflet toolbar buttons ─────────────────────────────────────────── */
-.leaflet-bar a.tool-btn {
-  display: flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; color: var(--text);
+/* Size and shape come from the round-button rules in section 1. */
+.leaflet-bar a.tool-btn svg { width: 18px; height: 18px; }
+/* Active tool: pressed-in look, like the fire map's toggled buttons */
+.leaflet-bar a.active, .leaflet-bar a.active:hover {
+  background: #dbe7fd !important; color: var(--accent);
+  box-shadow: inset 0 2px 6px rgba(2,8,20,.12) !important; transform: none;
 }
-.leaflet-bar a.tool-btn:hover { color: #000; }
-.leaflet-bar a.active { background: rgba(37,99,235,.12) !important; }
-.leaflet-bar a.tool-btn.active { color: var(--accent); }
 
 /* ── 4. Tool panels ─────────────────────────────────────────────────────── */
 /* Panels are positioned next to their toolbar button by openPanel() in tools.js. */
