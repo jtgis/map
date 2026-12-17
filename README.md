@@ -1,32 +1,26 @@
 # nbmap
 
-An interactive map of New Brunswick, served at <https://map.nbapps.ca> (GitHub Pages).
+An interactive reference map of New Brunswick: roads, water, parks, Crown land, parcels, buildings, contours and more, with measuring, drawing and export tools.
 
-It is a static site with no build step: open `index.html` through any web server
-(for example `python3 -m http.server`) to run it locally.
+**Live:** [map.nbapps.ca](https://map.nbapps.ca) · **Source:** [github.com/jtgis/nbmap](https://github.com/jtgis/nbmap) · Part of [nbapps.ca](https://nbapps.ca)
 
-## Files
+> **Disclaimer:** This is an unofficial community project. It is not a survey or legal record; check official GeoNB and Service New Brunswick sources before relying on a boundary or parcel.
 
-| Path | What it holds |
-| --- | --- |
-| `index.html` | Page markup: map container, tool panels, credits. Loads everything else. |
-| `css/style.css` | All styling. |
-| `js/layers.js` | Map setup, every data layer, the styling of the server-rendered ones, layer control and legend. |
-| `js/labels.js` | Label typography (fonts, colours, conventions), shared by the road and hosted layers. |
-| `js/vector.js` | Draws all the vector-tile layers (roads and hosted layers) together: one canvas for features and one for labels per map tile, with a stand-in layer per map layer for the layer control. |
-| `fonts/` | Self-hosted label fonts: Source Sans 3 and Source Serif 4 (SIL Open Font License, see `fonts/LICENSE.md`). |
-| `js/roads.js` | Roads: vector-tile layer drawn in the browser from `data/roads.pmtiles`, with its styles, shields and street labels. |
-| `js/hosted.js` | The other hosted vector-tile layers (hydrography, crown land, parks, counties, parishes, railway, place names), drawn from `data/base.pmtiles` and `data/hydro.pmtiles`, with their styles and labels. |
-| `js/tools.js` | Toolbar and tools: coordinates and elevation, measure distance and area, go to, add data, draw, GPS. |
-| `js/export.js` | PNG and GeoTIFF export of the current view. |
-| `data/roads.pmtiles`, `data/base.pmtiles`, `data/hydro.pmtiles` | Vector tiles (about 9, 16 and 60 MB) copied from the source services. The browser reads them in small pieces with HTTP range requests, never whole. |
-| `scripts/build-tiles.sh` | Builds the three `.pmtiles` files with tippecanoe: `scripts/build-tiles.sh [roads\|base\|hydro]`. |
-| `scripts/fetch_roads.py`, `scripts/fetch_layers.py` | Download the source data (the list of services and fields is in `fetch_layers.py`). Standard-library Python only. |
-| `.github/workflows/update-data.yml` | Rebuilds the tiles on the 3rd of each month (or on demand from the Actions tab) and commits the files that changed. |
-| `data/nb-outline.geojson` | Simplified provincial outline (union of GeoNB counties, about 200 m tolerance) used to clip the national Land Cover layer to New Brunswick. |
+---
 
-Libraries (loaded from unpkg, versions pinned): Leaflet 1.9.4, Esri Leaflet 3.0.12,
-proj4 2.9.0, protomaps-leaflet 5.1.0 (draws the hosted vector tiles), and html2canvas 1.4.1, which is fetched only when you export.
+## Features
+
+- **Base layers**: hillshade from LiDAR, land cover, hydrography, roads with highway shields, railway, place names and optional Esri imagery.
+- **Land and boundaries**: Crown land, wildlife refuges, national, provincial and city parks, counties and parishes.
+- **Property and terrain**: parcels, buildings and contours from GeoNB.
+- **Hiking trails** from Waymarked Trails.
+- **Coordinates and elevation**: click anywhere for latitude, longitude and ground elevation.
+- **Measure**: distance (metres to chains) and area (m² to acres).
+- **Go to**: jump to a latitude and longitude.
+- **Add data**: load your own GeoJSON, KML or GPX file.
+- **Draw**: points, lines and polygons, exported as GeoJSON.
+- **Export**: the current view as a PNG, or as a GeoTIFF for GIS apps and Avenza.
+- **GPS**: follow your location.
 
 ## Data sources
 
@@ -55,6 +49,58 @@ proj4 2.9.0, protomaps-leaflet 5.1.0 (draws the hosted vector tiles), and html2c
 (`dynamicLayers`); the server draws the image. "Hosted copy" means the data is
 copied monthly into a vector-tile file on this site and drawn in the browser.
 
+All data stays the property of its providers and is used under their terms.
+
+## How it works
+
+A static page on GitHub Pages with no server and no build step. Most layers are
+vector tiles stored in this repository (`data/*.pmtiles`); the browser reads them in
+small pieces with HTTP range requests and draws them itself. The rest are requested
+live from GeoNB, NRCan and Esri services. A GitHub Action rebuilds the tiles on the
+3rd of each month.
+
+- **[Leaflet 1.9.4](https://leafletjs.com/)**: the map.
+- **[Esri Leaflet 3.0.12](https://esri.github.io/esri-leaflet/)**: the live ArcGIS layers.
+- **[protomaps-leaflet 5.1.0](https://github.com/protomaps/protomaps-leaflet)**: draws the hosted vector tiles.
+- **[proj4 2.9.0](https://proj4js.org/)**: coordinate conversions for export.
+- **[html2canvas 1.4.1](https://html2canvas.hertzen.com/)**: PNG export, loaded only when you export.
+- **Vanilla JavaScript** loaded from unpkg with pinned versions.
+
+## Project structure
+
+| Path | What it holds |
+| --- | --- |
+| `index.html` | Page markup: map container, tool panels, credits. Loads everything else. |
+| `css/style.css` | All styling. |
+| `js/layers.js` | Map setup, every data layer, the styling of the server-rendered ones, layer control and legend. |
+| `js/labels.js` | Label typography (fonts, colours, conventions), shared by the road and hosted layers. |
+| `js/vector.js` | Draws all the vector-tile layers (roads and hosted layers) together: one canvas for features and one for labels per map tile, with a stand-in layer per map layer for the layer control. |
+| `fonts/` | Self-hosted label fonts: Source Sans 3 and Source Serif 4 (SIL Open Font License, see `fonts/LICENSE.md`). |
+| `js/roads.js` | Roads: vector-tile layer drawn in the browser from `data/roads.pmtiles`, with its styles, shields and street labels. |
+| `js/hosted.js` | The other hosted vector-tile layers (hydrography, crown land, parks, counties, parishes, railway, place names), drawn from `data/base.pmtiles` and `data/hydro.pmtiles`, with their styles and labels. |
+| `js/tools.js` | Toolbar and tools: coordinates and elevation, measure distance and area, go to, add data, draw, GPS. |
+| `js/export.js` | PNG and GeoTIFF export of the current view. |
+| `data/roads.pmtiles`, `data/base.pmtiles`, `data/hydro.pmtiles` | Vector tiles (about 9, 16 and 60 MB) copied from the source services. The browser reads them in small pieces with HTTP range requests, never whole. |
+| `scripts/build-tiles.sh` | Builds the three `.pmtiles` files with tippecanoe: `scripts/build-tiles.sh [roads\|base\|hydro]`. |
+| `scripts/fetch_roads.py`, `scripts/fetch_layers.py` | Download the source data (the list of services and fields is in `fetch_layers.py`). Standard-library Python only. |
+| `.github/workflows/update-data.yml` | Rebuilds the tiles on the 3rd of each month (or on demand from the Actions tab) and commits the files that changed. |
+| `data/nb-outline.geojson` | Simplified provincial outline (union of GeoNB counties, about 200 m tolerance) used to clip the national Land Cover layer to New Brunswick. |
+
+## Running locally
+
+Serve the folder with any web server (the `.pmtiles` files need HTTP range requests, so opening the file directly does not work):
+
+```bash
+python3 -m http.server 8000    # then open http://localhost:8000
+```
+
+To rebuild the vector tiles locally:
+
+```bash
+sudo apt-get install tippecanoe
+scripts/build-tiles.sh          # or: scripts/build-tiles.sh roads|base|hydro
+```
+
 ## Notes for editing layers
 
 * **Draw order** comes from the `PANES` table in `js/layers.js`: a higher number draws on top.
@@ -78,3 +124,16 @@ copied monthly into a vector-tile file on this site and drawn in the browser.
   `hydro`, or nothing for all three).
 * **File size:** GitHub refuses files over 100 MB. `hydro.pmtiles` stops at tile
   zoom 13 to stay near 60 MB; check the size if you add data to it.
+
+## Acknowledgements
+
+- **Government of New Brunswick** (GeoNB, Service New Brunswick, Natural Resources and Energy Development), for the provincial data.
+- **Natural Resources Canada**, for land cover and park boundaries.
+- **Fredericton, Moncton and Saint John**, for their open park data.
+- **Waymarked Trails and OpenStreetMap contributors**, for the hiking trails.
+- **Leaflet, Esri Leaflet, Protomaps and tippecanoe**, for the open-source tools.
+- **Adobe**, for Source Sans 3 and Source Serif 4 (SIL Open Font License).
+
+## License
+
+No licence file has been added for the code yet. The label fonts are under the SIL Open Font License (`fonts/LICENSE.md`). The data belongs to its providers and is subject to their terms.
